@@ -7,6 +7,7 @@ import makeWASocket, {
 import type { WASocket, proto } from '@whiskeysockets/baileys'
 import pino from 'pino'
 import { menuCommand } from './commands/system/menu.js'
+import { latidoCommand } from './commands/system/latido.js'
 import {
   getDbInfo,
   getOrCreateChat,
