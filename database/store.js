@@ -1,11 +1,16 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
+import pg from 'pg'
 
-const DB_DIR = path.resolve('database')
-const DATA_DIR = path.resolve('data')
-const DB_FILE = path.join(DB_DIR, 'teto_db.json')
-const LEGACY_STATE_FILE = path.join(DATA_DIR, 'teto_state.json')
-const BACKUP_FILE = path.join(DB_DIR, 'teto_db.bak.json')
+const { Pool } = pg
+
+const DEFAULT_EXTERNAL_DB_FILE = path.resolve(
+  process.cwd(),
+  '..',
+  'teto_bot_data',
+  'teto_db.json'
+)
 
 const DEFAULT_DB = {
   meta: {
@@ -17,16 +22,47 @@ const DEFAULT_DB = {
   users: {}
 }
 
-function ensureDirs() {
-  if (!fs.existsSync(DB_DIR)) {
-    fs.mkdirSync(DB_DIR, { recursive: true })
-  }
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true })
-  }
+let pgPool = null
+let schemaInitialized = false
+
+export function hasPostgresConfig() {
+  return Boolean((process.env.DATABASE_URL || '').trim())
 }
 
-function normalizeDb(raw) {
+export function getExternalDbFilePath() {
+  const customPath = (process.env.TETO_DB_PATH || '').trim()
+  if (!customPath) return DEFAULT_EXTERNAL_DB_FILE
+
+  if (customPath.startsWith('~/')) {
+    return path.join(os.homedir(), customPath.slice(2))
+  }
+  return path.resolve(process.cwd(), customPath)
+}
+
+function getPgPool() {
+  if (!hasPostgresConfig()) return null
+  if (!pgPool) {
+    const connectionString = process.env.DATABASE_URL.trim()
+    const needsSsl =
+      process.env.PGSSLMODE === 'require' ||
+      connectionString.includes('sslmode=require') ||
+      connectionString.includes('neon.tech')
+
+    pgPool = new Pool({
+      connectionString,
+      max: Number(process.env.PG_POOL_MAX || 8),
+      idleTimeoutMillis: 30000,
+      ssl: needsSsl ? { rejectUnauthorized: false } : undefined
+    })
+
+    pgPool.on('error', err => {
+      console.error('Error inesperado en el pool de PostgreSQL:', err?.message || err)
+    })
+  }
+  return pgPool
+}
+
+export function normalizeDb(raw) {
   const base = {
     meta: {
       version: 1,
@@ -47,15 +83,21 @@ function normalizeDb(raw) {
   }
 
   for (const [userId, user] of Object.entries(base.users)) {
-    const rawAff = typeof user?.affection === 'number' && !Number.isNaN(user.affection)
-      ? user.affection
-      : 10
+    const rawAff =
+      typeof user?.affection === 'number' && !Number.isNaN(user.affection)
+        ? user.affection
+        : 10
 
     base.users[userId] = {
-      nickname: typeof user?.nickname === 'string' && user.nickname.trim() ? user.nickname.trim() : null,
+      nickname:
+        typeof user?.nickname === 'string' && user.nickname.trim()
+          ? user.nickname.trim()
+          : null,
       affection: Math.max(-50, Math.min(100, rawAff)),
       memories: Array.isArray(user?.memories)
-        ? Array.from(new Set(user.memories.map(m => String(m).trim()).filter(Boolean))).slice(-40)
+        ? Array.from(
+            new Set(user.memories.map(m => String(m).trim()).filter(Boolean))
+          ).slice(-40)
         : []
     }
   }
@@ -63,63 +105,193 @@ function normalizeDb(raw) {
   return base
 }
 
-export function loadDb() {
-  ensureDirs()
+async function ensurePgSchema(pool) {
+  if (schemaInitialized) return
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS teto_chats (
+      chat_id TEXT PRIMARY KEY,
+      prefix TEXT NOT NULL DEFAULT '#',
+      muted BOOLEAN NOT NULL DEFAULT FALSE,
+      mood TEXT NOT NULL DEFAULT 'tsundere_animada',
+      history JSONB NOT NULL DEFAULT '[]'::jsonb,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
 
-  if (fs.existsSync(DB_FILE)) {
+    CREATE TABLE IF NOT EXISTS teto_users (
+      user_id TEXT PRIMARY KEY,
+      nickname TEXT,
+      affection INTEGER NOT NULL DEFAULT 10,
+      memories JSONB NOT NULL DEFAULT '[]'::jsonb,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `)
+  schemaInitialized = true
+}
+
+function loadFromExternalFile() {
+  const dbFile = getExternalDbFilePath()
+  const dbDir = path.dirname(dbFile)
+  const backupFile = `${dbFile}.bak.json`
+
+  if (!fs.existsSync(dbDir)) {
+    fs.mkdirSync(dbDir, { recursive: true })
+  }
+
+  if (fs.existsSync(dbFile)) {
     try {
-      const content = fs.readFileSync(DB_FILE, 'utf8')
-      return normalizeDb(JSON.parse(content))
+      const raw = JSON.parse(fs.readFileSync(dbFile, 'utf8'))
+      return normalizeDb(raw)
     } catch (err) {
-      console.error('Error leyendo teto_db.json, intentando respaldo:', err?.message || err)
-      if (fs.existsSync(BACKUP_FILE)) {
+      console.error('Error leyendo archivo externo de BD, probando respaldo:', err?.message || err)
+      if (fs.existsSync(backupFile)) {
         try {
-          const bak = fs.readFileSync(BACKUP_FILE, 'utf8')
-          return normalizeDb(JSON.parse(bak))
+          const bak = JSON.parse(fs.readFileSync(backupFile, 'utf8'))
+          return normalizeDb(bak)
         } catch {}
       }
       return normalizeDb(DEFAULT_DB)
     }
   }
 
-  // Migración automática si existía el archivo previo en data/teto_state.json
-  if (fs.existsSync(LEGACY_STATE_FILE)) {
-    try {
-      const legacyRaw = JSON.parse(fs.readFileSync(LEGACY_STATE_FILE, 'utf8'))
-      const migrated = normalizeDb(legacyRaw)
-      saveDb(migrated)
-      return migrated
-    } catch {}
-  }
-
   const fresh = normalizeDb(DEFAULT_DB)
-  saveDb(fresh)
+  saveToExternalFile(fresh)
   return fresh
 }
 
-export function saveDb(db) {
-  ensureDirs()
+function saveToExternalFile(db) {
+  const dbFile = getExternalDbFilePath()
+  const dbDir = path.dirname(dbFile)
+  const backupFile = `${dbFile}.bak.json`
+  const tempFile = `${dbFile}.${process.pid}.tmp`
+
+  if (!fs.existsSync(dbDir)) {
+    fs.mkdirSync(dbDir, { recursive: true })
+  }
+
   const normalized = normalizeDb(db)
   normalized.meta.updatedAt = new Date().toISOString()
 
-  const payload = JSON.stringify(normalized, null, 2)
-  const tempFile = `${DB_FILE}.${process.pid}.tmp`
-
-  if (fs.existsSync(DB_FILE)) {
+  if (fs.existsSync(dbFile)) {
     try {
-      fs.copyFileSync(DB_FILE, BACKUP_FILE)
+      fs.copyFileSync(dbFile, backupFile)
     } catch {}
   }
 
-  fs.writeFileSync(tempFile, payload, 'utf8')
-  fs.renameSync(tempFile, DB_FILE)
+  fs.writeFileSync(tempFile, JSON.stringify(normalized, null, 2), 'utf8')
+  fs.renameSync(tempFile, dbFile)
   return normalized
 }
 
-export function getDbPaths() {
+export async function loadDb() {
+  if (hasPostgresConfig()) {
+    const pool = getPgPool()
+    await ensurePgSchema(pool)
+
+    const [chatsRes, usersRes] = await Promise.all([
+      pool.query('SELECT chat_id, prefix, muted, mood, history FROM teto_chats'),
+      pool.query('SELECT user_id, nickname, affection, memories FROM teto_users')
+    ])
+
+    const chats = {}
+    for (const row of chatsRes.rows) {
+      chats[row.chat_id] = {
+        prefix: row.prefix,
+        muted: row.muted,
+        mood: row.mood,
+        history: Array.isArray(row.history) ? row.history : []
+      }
+    }
+
+    const users = {}
+    for (const row of usersRes.rows) {
+      users[row.user_id] = {
+        nickname: row.nickname,
+        affection: row.affection,
+        memories: Array.isArray(row.memories) ? row.memories : []
+      }
+    }
+
+    return normalizeDb({ chats, users })
+  }
+
+  return loadFromExternalFile()
+}
+
+export async function saveDb(db) {
+  const normalized = normalizeDb(db)
+
+  if (hasPostgresConfig()) {
+    const pool = getPgPool()
+    await ensurePgSchema(pool)
+
+    const client = await pool.connect()
+    try {
+      await client.query('BEGIN')
+
+      for (const [chatId, chat] of Object.entries(normalized.chats)) {
+        await client.query(
+          `
+            INSERT INTO teto_chats (chat_id, prefix, muted, mood, history, updated_at)
+            VALUES ($1, $2, $3, $4, $5::jsonb, NOW())
+            ON CONFLICT (chat_id) DO UPDATE SET
+              prefix = EXCLUDED.prefix,
+              muted = EXCLUDED.muted,
+              mood = EXCLUDED.mood,
+              history = EXCLUDED.history,
+              updated_at = NOW()
+          `,
+          [
+            chatId,
+            chat.prefix,
+            chat.muted,
+            chat.mood,
+            JSON.stringify(chat.history || [])
+          ]
+        )
+      }
+
+      for (const [userId, user] of Object.entries(normalized.users)) {
+        await client.query(
+          `
+            INSERT INTO teto_users (user_id, nickname, affection, memories, updated_at)
+            VALUES ($1, $2, $3, $4::jsonb, NOW())
+            ON CONFLICT (user_id) DO UPDATE SET
+              nickname = EXCLUDED.nickname,
+              affection = EXCLUDED.affection,
+              memories = EXCLUDED.memories,
+              updated_at = NOW()
+          `,
+          [
+            userId,
+            user.nickname,
+            user.affection,
+            JSON.stringify(user.memories || [])
+          ]
+        )
+      }
+
+      await client.query('COMMIT')
+      return normalized
+    } catch (err) {
+      await client.query('ROLLBACK')
+      throw err
+    } finally {
+      client.release()
+    }
+  }
+
+  return saveToExternalFile(normalized)
+}
+
+export function getDbInfo() {
+  if (hasPostgresConfig()) {
+    return {
+      driver: 'postgresql',
+      target: 'DATABASE_URL'
+    }
+  }
   return {
-    dbDir: DB_DIR,
-    dbFile: DB_FILE,
-    backupFile: BACKUP_FILE
+    driver: 'external-json',
+    target: getExternalDbFilePath()
   }
 }
