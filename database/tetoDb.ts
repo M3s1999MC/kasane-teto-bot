@@ -59,9 +59,10 @@ export function removeUserMemory(
 
 export function adjustAffection(userRecord: UserRecord, delta: number): number {
   const num = Number(delta)
-  const base = typeof userRecord.affection === 'number' && !Number.isNaN(userRecord.affection)
-    ? userRecord.affection
-    : 10
+  const base =
+    typeof userRecord.affection === 'number' && !Number.isNaN(userRecord.affection)
+      ? userRecord.affection
+      : 10
   if (Number.isNaN(num)) {
     userRecord.affection = base
     return base
