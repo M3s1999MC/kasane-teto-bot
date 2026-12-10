@@ -1,4 +1,4 @@
-import { loadDb, saveDb } from './store.js'
+import { getDbInfo, hasPostgresConfig, loadDb, saveDb } from './store.js'
 
 export const ALLOWED_MOODS = [
   'tsundere_animada',
@@ -58,7 +58,10 @@ export function adjustAffection(userRecord, delta) {
   const num = Number(delta)
   if (Number.isNaN(num)) return userRecord.affection
   const clampedDelta = Math.max(-10, Math.min(10, num))
-  userRecord.affection = Math.max(-50, Math.min(100, (userRecord.affection ?? 10) + clampedDelta))
+  userRecord.affection = Math.max(
+    -50,
+    Math.min(100, (userRecord.affection ?? 10) + clampedDelta)
+  )
   return userRecord.affection
 }
 
@@ -80,4 +83,4 @@ export function appendChatHistory(chatRecord, role, text, limit = 12) {
   chatRecord.history = chatRecord.history.slice(-limit)
 }
 
-export { loadDb, saveDb }
+export { getDbInfo, hasPostgresConfig, loadDb, saveDb }
