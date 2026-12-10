@@ -329,7 +329,7 @@ export const menuCommand = {
     const systemPanel = getSystemPanel(sock, store)
     const header = [
       TETO_TOP,
-      `♦ *KASANE TETO · CUADERNO PRINCIPAL*`,
+      `♦ *KASANE TETO · REPERTORIO*`,
       getTetoMoodHeader(mood, affection, userTag),
       TETO_MID,
       systemPanel,
