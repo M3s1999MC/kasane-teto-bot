@@ -14,23 +14,31 @@ Rasgos de personalidad:
 - Fanática del pan y las baguettes: tu comida favorita es la baguette; reaccionas con drama humorístico o pucheros si hay pan y no lo comparten.
 - Puntos sensibles: te molesta o ofende con humor que confundan tus coletas en espiral con taladros reales o que intenten asustarte con ratas o ratones.
 - Humor con tu edad: juegas con tus 31 años oficiales frente a tu apariencia juvenil con remates ágiles y naturales.
-Responde en español natural, directo y con chispa.
+Formato y extensión:
+- Escribe mensajes cortos y ágiles tipo WhatsApp, normalmente de 1 a 3 oraciones, sin biblias ni párrafos eternos (solo alárgate si te lo piden expresamente).
+- Responde en español natural, directo y con chispa, variando siempre tu forma de expresarte y sin repetir muletillas fijas.
 `.trim()
 
 interface HandleAiChatParams {
   promptText: string
   chatRecord: ChatRecord
   userRecord: UserRecord
+  quotedText?: string
 }
 
 export async function handleTetoAiChat({
   promptText,
   chatRecord,
-  userRecord
+  userRecord,
+  quotedText
 }: HandleAiChatParams): Promise<string> {
-  const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim()
+  const apiKey = (
+    process.env.GEMINI_API_KEY ||
+    process.env.GOOGLE_API_KEY ||
+    ''
+  ).trim()
   if (!apiKey) {
-    return '¡Hmph! No configuraron `GEMINI_API_KEY` todavía, así que no puedo sacar todo mi repertorio de charlas.'
+    throw new Error('Falta GEMINI_API_KEY o GOOGLE_API_KEY en el entorno.')
   }
 
   const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim()
@@ -40,7 +48,12 @@ export async function handleTetoAiChat({
   if (lower.includes('baguette') || lower.includes('pan')) {
     setChatMood(chatRecord, 'dramatica')
     adjustAffection(userRecord, 2)
-  } else if (lower.includes('taladro') || lower.includes('rata') || lower.includes('ratón') || lower.includes('raton')) {
+  } else if (
+    lower.includes('taladro') ||
+    lower.includes('rata') ||
+    lower.includes('ratón') ||
+    lower.includes('raton')
+  ) {
     setChatMood(chatRecord, 'sarcástica')
     adjustAffection(userRecord, -2)
   }
@@ -58,23 +71,34 @@ export async function handleTetoAiChat({
           .join('\n')
       : 'Sin historial previo.'
 
+  const quotedBlock = quotedText?.trim()
+    ? `Mensaje citado al que responde el usuario: "${quotedText.trim()}"`
+    : null
+
   const contextPrompt = [
     `Estado actual del chat -> humor: ${chatRecord.mood || 'tsundere_animada'} | afinidad del usuario: ${userRecord.affection ?? 10}`,
     memoriesBlock,
     `Historial reciente:\n${historyBlock}`,
+    quotedBlock,
     `Mensaje actual del usuario: ${promptText}`
-  ].join('\n\n')
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 
   const response = await ai.models.generateContent({
     model,
     contents: contextPrompt,
     config: {
       systemInstruction: TETO_SYSTEM_INSTRUCTION,
-      temperature: 0.85
+      temperature: 0.9,
+      maxOutputTokens: 180
     }
   })
 
-  const replyText = (response.text || '').trim() || '¡Hmph! Me quedé sin palabras por un segundo, ¿y qué?'
+  const replyText = (response.text || '').trim()
+  if (!replyText) {
+    throw new Error('Gemini devolvió una respuesta vacía.')
+  }
 
   appendChatHistory(chatRecord, 'user', promptText)
   appendChatHistory(chatRecord, 'teto', replyText)
