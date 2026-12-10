@@ -104,4 +104,4 @@ export function appendChatHistory(
   chatRecord.history = nextHistory
 }
 
-export { getDbInfo, hasPostgresConfig, loadDb, saveDb }
+export { getDbInfo, hasPostgresConfig, loadDb, saveDb, useStoreAuthState } from './store.js'
