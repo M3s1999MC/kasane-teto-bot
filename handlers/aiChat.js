@@ -4,10 +4,19 @@ import { GoogleGenAI } from '@google/genai'
 
 const DATA_DIR = path.resolve('data')
 const STATE_FILE = path.join(DATA_DIR, 'teto_state.json')
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite'
 
-const ai = process.env.GEMINI_API_KEY
-  ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
-  : null
+function getAiClient() {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim()
+  if (!apiKey || apiKey === 'pega_aqui_tu_api_key_real') {
+    return null
+  }
+  return new GoogleGenAI({ apiKey })
+}
+
+function getModelName() {
+  return (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim() || DEFAULT_MODEL
+}
 
 function ensureStateStore() {
   if (!fs.existsSync(DATA_DIR)) {
@@ -96,8 +105,9 @@ export async function generateTetoReply({ chatId, userId, userText }) {
   chatRecord.history.push({ role: 'user', text: userText, ts: Date.now() })
   chatRecord.history = chatRecord.history.slice(-12)
 
+  const ai = getAiClient()
   if (!ai) {
-    const fallback = `¡Oye! Aún no configuraste \`GEMINI_API_KEY\` para que piense con toda mi cabeza... pero sigo aquí con mi humor "${chatRecord.mood}" y el prefijo "${chatRecord.prefix}".`
+    const fallback = `¡Oye! Falta configurar \`GEMINI_API_KEY\` en tu archivo \`.env\` para que pueda pensar con IA. Mientras tanto sigo aquí con mi humor "${chatRecord.mood}" y prefijo "${chatRecord.prefix}".`
     chatRecord.history.push({ role: 'teto', text: fallback, ts: Date.now() })
     saveState(state)
     return { reply: fallback, chatRecord, userRecord }
@@ -108,7 +118,7 @@ export async function generateTetoReply({ chatId, userId, userText }) {
     .join('\n')
 
   const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
+    model: getModelName(),
     contents: `${transcript}\n\nResponde al último mensaje del usuario como Kasane Teto.`,
     config: {
       systemInstruction: buildSystemInstruction(chatRecord, userRecord),
