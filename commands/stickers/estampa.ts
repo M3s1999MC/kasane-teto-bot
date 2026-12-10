@@ -10,10 +10,12 @@ import type { BotCommand, CommandContext } from '../../src/types/teto.js'
 
 const execFileAsync = promisify(execFile)
 
-interface MediaTarget {
-  kind: 'image' | 'video'
-  message: proto.IImageMessage | proto.IVideoMessage
-}
+type ImageMsg = NonNullable<proto.IMessage['imageMessage']>
+type VideoMsg = NonNullable<proto.IMessage['videoMessage']>
+
+type MediaTarget =
+  | { kind: 'image'; message: ImageMsg }
+  | { kind: 'video'; message: VideoMsg }
 
 function unwrapMessage(m: proto.IMessage | null | undefined): proto.IMessage | null | undefined {
   if (!m) return m
@@ -59,19 +61,41 @@ async function streamToBuffer(stream: AsyncIterable<Uint8Array>): Promise<Buffer
   return Buffer.concat(chunks)
 }
 
-async function tryConvertWithSharp(input: Buffer, isAnimated: boolean): Promise<Buffer | null> {
-  try {
-    const mod = await import('sharp')
-    const sharpFn = (mod.default || mod) as (
+async function loadOptionalSharp(): Promise<
+  | ((
       buf: Buffer,
       opts?: { animated?: boolean }
     ) => {
-      resize: (w: number, h: number, opts?: { fit?: string; background?: Record<string, number> }) => {
+      resize: (
+        w: number,
+        h: number,
+        opts?: { fit?: string; background?: Record<string, number> }
+      ) => {
         webp: (opts?: { quality?: number; lossless?: boolean }) => {
           toBuffer: () => Promise<Buffer>
         }
       }
-    }
+    })
+  | null
+> {
+  try {
+    const dynamicImport = new Function('specifier', 'return import(specifier)') as (
+      specifier: string
+    ) => Promise<{ default?: unknown }>
+    const mod = await dynamicImport('sharp')
+    const candidate = mod?.default || mod
+    return typeof candidate === 'function'
+      ? (candidate as ReturnType<typeof loadOptionalSharp> extends Promise<infer R> ? NonNullable<R> : never)
+      : null
+  } catch {
+    return null
+  }
+}
+
+async function tryConvertWithSharp(input: Buffer, isAnimated: boolean): Promise<Buffer | null> {
+  try {
+    const sharpFn = await loadOptionalSharp()
+    if (!sharpFn) return null
 
     return await sharpFn(input, isAnimated ? { animated: true } : undefined)
       .resize(512, 512, {
