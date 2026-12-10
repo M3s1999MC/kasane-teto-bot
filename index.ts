@@ -543,14 +543,15 @@ async function handleIncomingMessage(
   store: DbState,
   msg: proto.IWebMessageInfo
 ): Promise<void> {
-  if (!msg.message || msg.key.fromMe) return
+  const key = msg.key
+  if (!msg.message || !key || key.fromMe) return
 
-  const chatId = msg.key.remoteJid
+  const chatId = key.remoteJid
   if (!chatId || chatId === 'status@broadcast') return
 
   if (messageAgeSeconds(msg) > MAX_MESSAGE_AGE_S) return
 
-  const senderId = msg.key.participant || chatId
+  const senderId = key.participant || chatId
   const text = extractMessageText(msg)
   if (!text) return
 
@@ -579,19 +580,20 @@ async function handleIncomingMessage(
       stateChanged = true
     }
   } else if (!chatRecord.muted && shouldTriggerTetoAi(msg, text, sock)) {
-    const result = await handleTetoAiChat({
-      chatId,
-      promptText: text,
-      chatRecord,
-      userRecord,
-      quotedText: getQuotedText(msg)
-    })
+    try {
+      const reply = await handleTetoAiChat({
+        promptText: text,
+        chatRecord,
+        userRecord,
+        quotedText: getQuotedText(msg)
+      })
 
-    if (result.ok) {
-      await sock.sendMessage(chatId, { text: result.text }, { quoted: msg as never })
-      stateChanged = true
-    } else if (result.notice) {
-      await sock.sendMessage(chatId, { text: result.notice }, { quoted: msg as never })
+      if (reply) {
+        await sock.sendMessage(chatId, { text: reply }, { quoted: msg as never })
+        stateChanged = true
+      }
+    } catch (err) {
+      console.error('Error generando respuesta de IA:', (err as Error)?.message || err)
     }
   }
 
@@ -612,7 +614,7 @@ export async function startTetoBot(): Promise<void> {
   if (!dbStore) dbStore = await loadDb()
   const store = dbStore
 
-  const { state, saveCreds, flushCreds, clearAuthState } = await useStoreAuthState()
+  const { state, saveCreds, clearAuthState } = await useStoreAuthState()
   const { version } = await fetchLatestBaileysVersion()
 
   touchPairingState({
@@ -674,9 +676,7 @@ export async function startTetoBot(): Promise<void> {
         )
         await clearAuthState()
       } else {
-        // Espera a que las credenciales recién actualizadas lleguen a la base
-        // antes de reconectar; si no, la nueva conexión podría leer unas viejas.
-        await flushCreds()
+        await saveCreds()
       }
 
       touchPairingState({
