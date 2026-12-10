@@ -1,0 +1,24 @@
+{
+  "name": "kasane-teto-bot",
+  "version": "0.1.0",
+  "description": "Bot de WhatsApp de Kasane Teto en TypeScript con Baileys, Gemini y PostgreSQL/JSON externo",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "npm run build && node dist/index.js",
+    "dev": "tsx watch index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@google/genai": "^3.9.0",
+    "@whiskeysockets/baileys": "^7.2.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.15.0",
+    "tsx": "^4.19.0",
+    "typescript": "^7.0.2"
+  }
+}
