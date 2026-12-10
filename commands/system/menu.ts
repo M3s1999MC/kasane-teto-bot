@@ -49,12 +49,14 @@ function getSystemPanel(sock: WASocket, store: CommandContext['store']): string 
     }
   } catch {}
 
-  const usersCount = store?.users && typeof store.users === 'object'
-    ? Object.keys(store.users).length
-    : 0
-  const chatsCount = store?.chats && typeof store.chats === 'object'
-    ? Object.keys(store.chats).length
-    : 0
+  const usersCount =
+    store?.users && typeof store.users === 'object'
+      ? Object.keys(store.users).length
+      : 0
+  const chatsCount =
+    store?.chats && typeof store.chats === 'object'
+      ? Object.keys(store.chats).length
+      : 0
 
   const now = new Date()
   const dateStr = new Intl.DateTimeFormat('es-CO', {
@@ -75,9 +77,10 @@ function getSystemPanel(sock: WASocket, store: CommandContext['store']): string 
     isSubBot?: boolean
     user?: WASocket['user'] & { isSubBot?: boolean }
   }
-  const mode = sockWithSubBot?.isSubBot || sockWithSubBot?.user?.isSubBot
-    ? 'Sub-Teto'
-    : 'Principal'
+  const mode =
+    sockWithSubBot?.isSubBot || sockWithSubBot?.user?.isSubBot
+      ? 'Sub-Teto'
+      : 'Principal'
 
   return [
     `♦ *Unidad*   : ${mode} (v${version})`,
@@ -94,7 +97,7 @@ const SECTIONS: MenuSection[] = [
     aliases: ['sistema', 'prefijo', 'control', 'llave', 'pulso'],
     content: [
       '🌀 *01 · SISTEMA & PREFIJO*',
-      '  🥖 #repertorio (#cartel, #indice) — Abre el menú o una sección',
+      '  🥖 #repertorio (#menu, #cartel, #indice) — Abre el menú o una sección',
       '  🥖 #llave (#signo, #prefijo) — Cambia o reinicia el prefijo',
       '  🥖 #pulso (#vibra, #estado) — Revisa humor, afinidad y memoria',
       '  🥖 #latido (#ritmo, #senal) — Confirma que sigo activa'
@@ -255,7 +258,7 @@ function formatSectionsList(prefix = '#'): string {
     TETO_MID,
     lines,
     TETO_MID,
-    `🥖 *Ejemplo:* \`${prefix}repertorio teto\``,
+    `🥖 *Ejemplo:* \`${prefix}menu teto\``,
     TETO_BOT
   ].join('\n')
 }
@@ -274,33 +277,41 @@ async function sendOptionalPtv(
   )
 }
 
-async function sendMenuImageOrText(
+async function sendMenuPayload(
   sock: WASocket,
   chatId: string,
-  captionText: string,
+  fullText: string,
+  shortCaption: string,
   mentions: string[] = [],
   msg?: proto.IWebMessageInfo
 ) {
+  const quoteOpt = msg ? { quoted: msg as never } : undefined
   const imagePath = resolveMenuImagePath()
-  if (imagePath) {
-    const imageBuffer = await fs.promises.readFile(imagePath)
+
+  if (!imagePath) {
+    return sock.sendMessage(chatId, { text: fullText, mentions }, quoteOpt)
+  }
+
+  const imageBuffer = await fs.promises.readFile(imagePath)
+  if (fullText.length <= 950) {
     return sock.sendMessage(
       chatId,
-      { image: imageBuffer, caption: captionText, mentions },
-      msg ? { quoted: msg as never } : undefined
+      { image: imageBuffer, caption: fullText, mentions },
+      quoteOpt
     )
   }
 
-  return sock.sendMessage(
+  await sock.sendMessage(
     chatId,
-    { text: captionText, mentions },
-    msg ? { quoted: msg as never } : undefined
+    { image: imageBuffer, caption: shortCaption, mentions },
+    quoteOpt
   )
+  return sock.sendMessage(chatId, { text: fullText, mentions }, quoteOpt)
 }
 
 export const menuCommand: BotCommand = {
   name: 'repertorio',
-  aliases: ['cartel', 'indice'],
+  aliases: ['menu', 'cartel', 'indice'],
   category: 'Sistema, prefijo y control',
   description: 'Envía PTV (si existe), imagen de repertorio y el menú o sección de Kasane Teto.',
 
@@ -310,11 +321,20 @@ export const menuCommand: BotCommand = {
     const mood = chatRecord?.mood || 'tsundere_animada'
     const affection = userRecord?.affection ?? 10
     const query = (rawArgs || '').trim()
+    const mentions = senderId ? [senderId] : []
 
     if (query) {
       if (['secciones', 'lista', 'categorias', 'categorías'].includes(normalizeQuery(query))) {
         await sendOptionalPtv(sock, chatId, msg)
-        await sendMenuImageOrText(sock, chatId, formatSectionsList(prefix), [senderId], msg)
+        const listText = formatSectionsList(prefix)
+        await sendMenuPayload(
+          sock,
+          chatId,
+          listText,
+          `♦ *SECCIONES DE KASANE TETO* (@${userTag})`,
+          mentions,
+          msg
+        )
         return
       }
 
@@ -324,7 +344,7 @@ export const menuCommand: BotCommand = {
           chatId,
           {
             text: `¡Hmph! No existe ninguna sección llamada *"${query}"*, @${userTag}. No te inventes nombres.\n\n${formatSectionsList(prefix)}`,
-            mentions: [senderId]
+            mentions
           },
           msg ? { quoted: msg as never } : undefined
         )
@@ -340,11 +360,18 @@ export const menuCommand: BotCommand = {
         TETO_MID,
         sectionBody,
         TETO_MID,
-        `🥖 *Tip:* Usa \`${prefix}repertorio secciones\` para ver todas las categorías.`,
+        `🥖 *Tip:* Usa \`${prefix}menu secciones\` para ver todas las categorías.`,
         TETO_BOT
       ].join('\n')
 
-      await sendMenuImageOrText(sock, chatId, text, [senderId], msg)
+      await sendMenuPayload(
+        sock,
+        chatId,
+        text,
+        `♦ *SECCIÓN ${section.label.toUpperCase()}* · @${userTag}`,
+        mentions,
+        msg
+      )
       return
     }
 
@@ -364,11 +391,20 @@ export const menuCommand: BotCommand = {
     const body = SECTIONS.map(sec => applyPrefix(sec.content, prefix)).join('\n\n')
     const footer = [
       TETO_MID,
-      `🥖 Pide una sección con \`${prefix}repertorio <sección>\` o cambia el prefijo con \`${prefix}llave <símbolo>\`.`,
+      `🥖 Pide una sección con \`${prefix}menu <sección>\` o cambia el prefijo con \`${prefix}llave <símbolo>\`.`,
       '🌀 No me dejes sola mucho tiempo, ¿vale?',
       TETO_BOT
     ].join('\n')
 
-    await sendMenuImageOrText(sock, chatId, `${header}\n\n${body}\n${footer}`, [senderId], msg)
+    const fullText = `${header}\n\n${body}\n${footer}`
+    const shortCaption = [
+      TETO_TOP,
+      '♦ *KASANE TETO · REPERTORIO*',
+      getTetoMoodHeader(mood, affection, userTag),
+      `🥖 Escribe \`${prefix}menu <sección>\` para ver una categoría.`,
+      TETO_BOT
+    ].join('\n')
+
+    await sendMenuPayload(sock, chatId, fullText, shortCaption, mentions, msg)
   }
 }
