@@ -592,13 +592,12 @@ async function handleIncomingMessage(
         if (result.ok && result.text) {
           await sock.sendMessage(chatId, { text: result.text }, { quoted: msg as never })
           stateChanged = true
-        } else if (result.notice) {
-          await sock.sendMessage(chatId, { text: result.notice }, { quoted: msg as never })
         }
       } catch (err) {
         console.error('Error generando respuesta de IA:', (err as Error)?.message || err)
       }
     }
+  
   if (stateChanged) {
     await saveDb(store)
   }
