@@ -1,9 +1,11 @@
 import http from 'node:http'
+import { timingSafeEqual } from 'node:crypto'
 import makeWASocket, {
   DisconnectReason,
   fetchLatestBaileysVersion
 } from '@whiskeysockets/baileys'
 import type { WASocket, proto } from '@whiskeysockets/baileys'
+import pino from 'pino'
 import { menuCommand } from './commands/system/menu.js'
 import {
   getDbInfo,
@@ -15,10 +17,14 @@ import {
 } from './database/tetoDb.js'
 import { handleTetoAiChat } from './handlers/aiChat.js'
 import { getChatPrefix } from './src/core/prefix.js'
-import type { BotCommand } from './src/types/teto.js'
+import type { BotCommand, DbState } from './src/types/teto.js'
 
 const COMMANDS: BotCommand[] = [menuCommand]
 const WEB_PORT = Number(process.env.PAIRING_PORT || process.env.PORT || 3000)
+/** Si está definido, el panel de emparejamiento exige ?token=... */
+const PAIRING_TOKEN = (process.env.PAIRING_TOKEN || '').trim()
+/** Mensajes más viejos que esto (segundos) se ignoran, p. ej. el backlog tras reconectar. */
+const MAX_MESSAGE_AGE_S = Number(process.env.MAX_MESSAGE_AGE_S || 120)
 
 interface PairingState {
   status: 'starting' | 'waiting_auth' | 'connected' | 'reconnecting'
@@ -31,7 +37,9 @@ interface PairingState {
 
 let activeSocket: WASocket | null = null
 let httpServerStarted = false
-let isRestartingSocket = false
+let dbStore: DbState | null = null
+let reconnectTimer: NodeJS.Timeout | null = null
+let reconnectAttempts = 0
 
 const pairingState: PairingState = {
   status: 'starting',
@@ -41,6 +49,14 @@ const pairingState: PairingState = {
   lastUpdated: new Date().toISOString(),
   errorMessage: null
 }
+
+// Red de seguridad: un error suelto ya no tumba el proceso.
+process.on('unhandledRejection', reason => {
+  console.error('[unhandledRejection]', reason)
+})
+process.on('uncaughtException', err => {
+  console.error('[uncaughtException]', err)
+})
 
 function touchPairingState(patch: Partial<PairingState>): void {
   Object.assign(pairingState, patch, {
@@ -58,6 +74,37 @@ function extractMessageText(msg: proto.IWebMessageInfo): string {
     m.videoMessage?.caption ||
     ''
   ).trim()
+}
+
+function getContextInfo(msg: proto.IWebMessageInfo): proto.IContextInfo | null | undefined {
+  const m = msg.message
+  return (
+    m?.extendedTextMessage?.contextInfo ||
+    m?.imageMessage?.contextInfo ||
+    m?.videoMessage?.contextInfo ||
+    m?.audioMessage?.contextInfo ||
+    m?.documentMessage?.contextInfo ||
+    m?.stickerMessage?.contextInfo
+  )
+}
+
+function getQuotedText(msg: proto.IWebMessageInfo): string | undefined {
+  const quoted = getContextInfo(msg)?.quotedMessage
+  if (!quoted) return undefined
+  const text = (
+    quoted.conversation ||
+    quoted.extendedTextMessage?.text ||
+    quoted.imageMessage?.caption ||
+    quoted.videoMessage?.caption ||
+    ''
+  ).trim()
+  return text ? text.slice(0, 300) : undefined
+}
+
+function messageAgeSeconds(msg: proto.IWebMessageInfo): number {
+  const ts = Number(String(msg.messageTimestamp ?? 0))
+  if (!Number.isFinite(ts) || ts <= 0) return 0
+  return Date.now() / 1000 - ts
 }
 
 function findCommand(name: string): BotCommand | undefined {
@@ -79,16 +126,7 @@ function normalizeJid(jid?: string | null): string {
 }
 
 function isReplyToBotMessage(msg: proto.IWebMessageInfo, sock: WASocket): boolean {
-  const m = msg.message
-  const contextInfo =
-    m?.extendedTextMessage?.contextInfo ||
-    m?.imageMessage?.contextInfo ||
-    m?.videoMessage?.contextInfo ||
-    m?.audioMessage?.contextInfo ||
-    m?.documentMessage?.contextInfo ||
-    m?.stickerMessage?.contextInfo
-
-  const quotedParticipant = normalizeJid(contextInfo?.participant)
+  const quotedParticipant = normalizeJid(getContextInfo(msg)?.participant)
   if (!quotedParticipant) return false
 
   const botJid = normalizeJid(sock.user?.id)
@@ -110,6 +148,26 @@ function shouldTriggerTetoAi(
   sock: WASocket
 ): boolean {
   return isReplyToBotMessage(msg, sock) || mentionsTetoName(text)
+}
+
+// --- Panel de emparejamiento ---------------------------------------------------
+
+function tokensMatch(provided: string, expected: string): boolean {
+  const a = Buffer.from(provided)
+  const b = Buffer.from(expected)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+function isAuthorized(req: http.IncomingMessage, url: URL): boolean {
+  if (!PAIRING_TOKEN) return true
+  const header = req.headers['x-pairing-token']
+  const provided = url.searchParams.get('token') || (typeof header === 'string' ? header : '')
+  return tokensMatch(provided, PAIRING_TOKEN)
+}
+
+function sendJson(res: http.ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
+  res.end(JSON.stringify(body))
 }
 
 function renderPairingHtml(): string {
@@ -286,11 +344,18 @@ function renderPairingHtml(): string {
     const codeBox = document.getElementById('codeBox')
     const errBox = document.getElementById('errBox')
 
+    const TOKEN = new URLSearchParams(location.search).get('token') || ''
+    const QS = TOKEN ? '?token=' + encodeURIComponent(TOKEN) : ''
+
     let lastQrRendered = ''
 
     async function refreshStatus() {
       try {
-        const res = await fetch('/api/status', { cache: 'no-store' })
+        const res = await fetch('/api/status' + QS, { cache: 'no-store' })
+        if (res.status === 401) {
+          errBox.textContent = 'No autorizado: abre esta página con ?token=TU_TOKEN'
+          return
+        }
         const data = await res.json()
 
         statusText.textContent = data.status || 'desconocido'
@@ -332,7 +397,7 @@ function renderPairingHtml(): string {
 
       codeBox.textContent = 'GENERANDO...'
       try {
-        const res = await fetch('/api/pair-code', {
+        const res = await fetch('/api/pair-code' + QS, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ phone })
@@ -361,26 +426,47 @@ function startPairingWebServer(): void {
   if (httpServerStarted) return
   httpServerStarted = true
 
-  const server = http.createServer((req, res) => {
-    const url = req.url || '/'
-    const method = req.method || 'GET'
+  if (!PAIRING_TOKEN) {
+    console.warn(
+      '[panel] PAIRING_TOKEN no está definido: cualquiera con la URL puede ver el QR y vincular el bot. ' +
+        'Define PAIRING_TOKEN en Render y abre /?token=TU_TOKEN.'
+    )
+  }
 
-    if (method === 'GET' && (url === '/' || url.startsWith('/pair'))) {
+  const server = http.createServer((req, res) => {
+    const method = req.method || 'GET'
+    const url = new URL(req.url || '/', 'http://localhost')
+    const pathname = url.pathname
+
+    // Sin autenticación, para monitores externos que mantienen el servicio despierto.
+    if (method === 'GET' && pathname === '/healthz') {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.end('ok')
+      return
+    }
+
+    if (!isAuthorized(req, url)) {
+      res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.end('No autorizado. Abre la página con ?token=TU_TOKEN')
+      return
+    }
+
+    if (method === 'GET' && (pathname === '/' || pathname.startsWith('/pair'))) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
       res.end(renderPairingHtml())
       return
     }
 
-    if (method === 'GET' && url.startsWith('/api/status')) {
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
-      res.end(JSON.stringify(pairingState))
+    if (method === 'GET' && pathname.startsWith('/api/status')) {
+      sendJson(res, 200, pairingState)
       return
     }
 
-    if (method === 'POST' && url.startsWith('/api/pair-code')) {
+    if (method === 'POST' && pathname.startsWith('/api/pair-code')) {
       let bodyRaw = ''
       req.on('data', chunk => {
         bodyRaw += String(chunk)
+        if (bodyRaw.length > 4096) req.destroy()
       })
       req.on('end', async () => {
         try {
@@ -388,35 +474,18 @@ function startPairingWebServer(): void {
           const cleanPhone = normalizePhoneNumber(parsed.phone || '')
 
           if (cleanPhone.length < 8) {
-            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' })
-            res.end(
-              JSON.stringify({
-                ok: false,
-                error: 'Número inválido. Incluye código de país.'
-              })
-            )
+            sendJson(res, 400, { ok: false, error: 'Número inválido. Incluye código de país.' })
             return
           }
 
           if (!activeSocket) {
-            res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' })
-            res.end(
-              JSON.stringify({
-                ok: false,
-                error: 'El socket de WhatsApp aún no está listo.'
-              })
-            )
+            sendJson(res, 503, { ok: false, error: 'El socket de WhatsApp aún no está listo.' })
             return
           }
 
-          if (activeSocket.authState?.creds?.registered) {
-            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' })
-            res.end(
-              JSON.stringify({
-                ok: false,
-                error: 'Esta sesión ya está vinculada.'
-              })
-            )
+          const creds = activeSocket.authState?.creds
+          if (creds?.registered || creds?.me) {
+            sendJson(res, 400, { ok: false, error: 'Esta sesión ya está vinculada.' })
             return
           }
 
@@ -430,13 +499,11 @@ function startPairingWebServer(): void {
             errorMessage: null
           })
 
-          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
-          res.end(JSON.stringify({ ok: true, code: formatted, phone: cleanPhone }))
+          sendJson(res, 200, { ok: true, code: formatted, phone: cleanPhone })
         } catch (err) {
           const msg = (err as Error)?.message || 'No se pudo generar el código.'
           touchPairingState({ errorMessage: msg })
-          res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' })
-          res.end(JSON.stringify({ ok: false, error: msg }))
+          sendJson(res, 500, { ok: false, error: msg })
         }
       })
       return
@@ -451,32 +518,119 @@ function startPairingWebServer(): void {
   })
 }
 
+// --- Reconexión -----------------------------------------------------------------
+
+function backoffMs(): number {
+  return Math.min(30_000, 1_500 * 2 ** Math.min(reconnectAttempts, 5))
+}
+
+function scheduleReconnect(delayMs: number): void {
+  if (reconnectTimer) return
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null
+    startTetoBot().catch(err => {
+      console.error('Error al reiniciar el bot:', (err as Error)?.message || err)
+      reconnectAttempts += 1
+      scheduleReconnect(backoffMs())
+    })
+  }, delayMs)
+}
+
+// --- Mensajes ---------------------------------------------------------------------
+
+async function handleIncomingMessage(
+  sock: WASocket,
+  store: DbState,
+  msg: proto.IWebMessageInfo
+): Promise<void> {
+  if (!msg.message || msg.key.fromMe) return
+
+  const chatId = msg.key.remoteJid
+  if (!chatId || chatId === 'status@broadcast') return
+
+  if (messageAgeSeconds(msg) > MAX_MESSAGE_AGE_S) return
+
+  const senderId = msg.key.participant || chatId
+  const text = extractMessageText(msg)
+  if (!text) return
+
+  const chatRecord = getOrCreateChat(store, chatId)
+  const userRecord = getOrCreateUser(store, senderId)
+  const prefix = getChatPrefix(chatRecord)
+
+  let stateChanged = false
+
+  if (text.startsWith(prefix)) {
+    const withoutPrefix = text.slice(prefix.length).trim()
+    const [rawCmd, ...rest] = withoutPrefix.split(/\s+/)
+    const command = rawCmd ? findCommand(rawCmd) : undefined
+
+    if (command) {
+      await command.execute({
+        sock,
+        chatId,
+        senderId,
+        msg,
+        rawArgs: rest.join(' '),
+        chatRecord,
+        userRecord,
+        store
+      })
+      stateChanged = true
+    }
+  } else if (!chatRecord.muted && shouldTriggerTetoAi(msg, text, sock)) {
+    const result = await handleTetoAiChat({
+      chatId,
+      promptText: text,
+      chatRecord,
+      userRecord,
+      quotedText: getQuotedText(msg)
+    })
+
+    if (result.ok) {
+      await sock.sendMessage(chatId, { text: result.text }, { quoted: msg as never })
+      stateChanged = true
+    } else if (result.notice) {
+      await sock.sendMessage(chatId, { text: result.notice }, { quoted: msg as never })
+    }
+  }
+
+  if (stateChanged) {
+    await saveDb(store)
+  }
+}
+
+// --- Arranque ----------------------------------------------------------------------
+
 export async function startTetoBot(): Promise<void> {
   startPairingWebServer()
 
   const dbInfo = getDbInfo()
   console.log(`Iniciando Kasane Teto [BD: ${dbInfo.driver} -> ${dbInfo.target}]`)
 
-  const store = await loadDb()
-  const { state, saveCreds, clearAuthState } = await useStoreAuthState()
+  // Una sola copia en memoria: evita que dos stores se pisen al guardar.
+  if (!dbStore) dbStore = await loadDb()
+  const store = dbStore
+
+  const { state, saveCreds, flushCreds, clearAuthState } = await useStoreAuthState()
   const { version } = await fetchLatestBaileysVersion()
 
   touchPairingState({
-    status: state.creds.registered ? 'reconnecting' : 'waiting_auth',
+    status: state.creds.me ? 'reconnecting' : 'waiting_auth',
     errorMessage: null
   })
 
   const sock = makeWASocket({
     version,
-    auth: state
+    auth: state,
+    logger: pino({ level: process.env.LOG_LEVEL || 'warn' })
   })
 
   activeSocket = sock
-  isRestartingSocket = false
   sock.ev.on('creds.update', saveCreds)
 
   const envPairingPhone = normalizePhoneNumber(process.env.PAIRING_NUMBER || '')
-  if (envPairingPhone && !sock.authState.creds.registered) {
+  if (envPairingPhone && !sock.authState.creds.me) {
     setTimeout(async () => {
       try {
         const code = await sock.requestPairingCode(envPairingPhone)
@@ -508,30 +662,48 @@ export async function startTetoBot(): Promise<void> {
 
     if (connection === 'close') {
       const statusCode = (
-        lastDisconnect?.error as { output?: { statusCode?: number } }
+        lastDisconnect?.error as { output?: { statusCode?: number } } | undefined
       )?.output?.statusCode
       const isLoggedOut = statusCode === DisconnectReason.loggedOut
 
+      sock.ev.removeAllListeners('messages.upsert')
+
       if (isLoggedOut) {
+        console.warn(
+          '[auth] WhatsApp cerró la sesión (401). Se borran las credenciales y se pedirá un emparejamiento nuevo.'
+        )
         await clearAuthState()
+      } else {
+        // Espera a que las credenciales recién actualizadas lleguen a la base
+        // antes de reconectar; si no, la nueva conexión podría leer unas viejas.
+        await flushCreds()
       }
 
-      const shouldReconnect = !isLoggedOut
-
       touchPairingState({
-        status: shouldReconnect ? 'reconnecting' : 'waiting_auth',
+        status: isLoggedOut ? 'waiting_auth' : 'reconnecting',
         qrText: null,
         pairingCode: isLoggedOut ? null : pairingState.pairingCode
       })
 
-      console.log('Conexión cerrada. Reconectar:', shouldReconnect)
-      if (shouldReconnect && !isRestartingSocket) {
-        isRestartingSocket = true
-        setTimeout(() => {
-          void startTetoBot()
-        }, 1500)
+      let delay: number
+      if (statusCode === DisconnectReason.restartRequired) {
+        delay = 500 // normal justo después de emparejar
+      } else if (statusCode === DisconnectReason.connectionReplaced) {
+        delay = 60_000 // otra instancia usa la sesión: no pelear por ella
+        console.warn('[auth] Sesión reemplazada por otra instancia. Reintento en 60 s.')
+      } else if (isLoggedOut) {
+        delay = 1_500
+      } else {
+        reconnectAttempts += 1
+        delay = backoffMs()
       }
+
+      console.log(
+        `Conexión cerrada (código ${statusCode ?? 'desconocido'}). Reconectando en ${Math.round(delay / 1000)} s.`
+      )
+      scheduleReconnect(delay)
     } else if (connection === 'open') {
+      reconnectAttempts = 0
       touchPairingState({
         status: 'connected',
         qrText: null,
@@ -546,57 +718,16 @@ export async function startTetoBot(): Promise<void> {
     if (type !== 'notify') return
 
     for (const msg of messages) {
-      if (!msg.message || msg.key.fromMe) continue
-
-      const chatId = msg.key.remoteJid
-      if (!chatId) continue
-
-      const senderId = msg.key.participant || chatId
-      const text = extractMessageText(msg)
-      if (!text) continue
-
-      const chatRecord = getOrCreateChat(store, chatId)
-      const userRecord = getOrCreateUser(store, senderId)
-      const prefix = getChatPrefix(chatRecord)
-
-      let stateChanged = false
-
-      if (text.startsWith(prefix)) {
-        const withoutPrefix = text.slice(prefix.length).trim()
-        const [rawCmd, ...rest] = withoutPrefix.split(/\s+/)
-        const command = rawCmd ? findCommand(rawCmd) : undefined
-
-        if (command) {
-          await command.execute({
-            sock,
-            chatId,
-            senderId,
-            msg,
-            rawArgs: rest.join(' '),
-            chatRecord,
-            userRecord,
-            store
-          })
-          stateChanged = true
-        }
-      } else if (
-        !chatRecord.muted &&
-        shouldTriggerTetoAi(msg, text, sock)
-      ) {
-        const reply = await handleTetoAiChat({
-          promptText: text,
-          chatRecord,
-          userRecord
-        })
-        await sock.sendMessage(chatId, { text: reply }, { quoted: msg as never })
-        stateChanged = true
-      }
-
-      if (stateChanged) {
-        await saveDb(store)
+      try {
+        await handleIncomingMessage(sock, store, msg)
+      } catch (err) {
+        console.error('Error procesando mensaje:', (err as Error)?.message || err)
       }
     }
   })
 }
 
-void startTetoBot()
+startTetoBot().catch(err => {
+  console.error('Error al iniciar el bot:', (err as Error)?.message || err)
+  scheduleReconnect(backoffMs())
+})
