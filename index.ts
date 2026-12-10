@@ -10,6 +10,7 @@ import { menuCommand } from './commands/system/menu.js'
 import { latidoCommand } from './commands/system/latido.js'
 import { pulsoCommand } from './commands/system/pulso.js'
 import { llaveCommand } from './commands/system/llave.js'
+import { estampaCommand } from './commands/stickers/estampa.js'
 import {
   getDbInfo,
   getOrCreateChat,
@@ -22,7 +23,7 @@ import { handleTetoAiChat } from './handlers/aiChat.js'
 import { getChatPrefix } from './src/core/prefix.js'
 import type { BotCommand, DbState } from './src/types/teto.js'
 
-const COMMANDS: BotCommand[] = [menuCommand, latidoCommand, pulsoCommand, llaveCommand]
+const COMMANDS: BotCommand[] = [menuCommand, latidoCommand, pulsoCommand, llaveCommand, estampaCommand]
 const WEB_PORT = Number(process.env.PAIRING_PORT || process.env.PORT || 3000)
 /** Si está definido, el panel de emparejamiento exige ?token=... */
 const PAIRING_TOKEN = (process.env.PAIRING_TOKEN || '').trim()
