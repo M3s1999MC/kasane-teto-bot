@@ -311,7 +311,7 @@ async function sendMenuPayload(
 
 export const menuCommand: BotCommand = {
   name: 'repertorio',
-  aliases: ['menu', 'cartel', 'indice'],
+  aliases: ['cartel', 'indice'],
   category: 'Sistema, prefijo y control',
   description: 'Envía PTV (si existe), imagen de repertorio y el menú o sección de Kasane Teto.',
 
