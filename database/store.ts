@@ -422,16 +422,47 @@ async function pgSetAuthEntry(key: string, value: unknown): Promise<void> {
   )
 }
 
-async function pgDeleteAuthEntry(key: string): Promise<void> {
+/** Aplica todas las altas y bajas de un `keys.set` en una sola transacción. */
+async function pgApplyAuthChanges(
+  upserts: Array<[string, unknown]>,
+  deletes: string[]
+): Promise<void> {
   const pool = getPgPool()
-  if (!pool) return
+  if (!pool || (upserts.length === 0 && deletes.length === 0)) return
   await ensurePgSchema(pool)
-  await pool.query('DELETE FROM teto_auth_state WHERE auth_key = $1', [key])
+
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    if (upserts.length > 0) {
+      await client.query(
+        `
+          INSERT INTO teto_auth_state (auth_key, payload, updated_at)
+          SELECT k, p, NOW() FROM unnest($1::text[], $2::text[]) AS t(k, p)
+          ON CONFLICT (auth_key) DO UPDATE SET
+            payload = EXCLUDED.payload,
+            updated_at = NOW()
+        `,
+        [upserts.map(([k]) => k), upserts.map(([, v]) => serializeAuthValue(v))]
+      )
+    }
+    if (deletes.length > 0) {
+      await client.query('DELETE FROM teto_auth_state WHERE auth_key = ANY($1::text[])', [deletes])
+    }
+    await client.query('COMMIT')
+  } catch (err) {
+    await client.query('ROLLBACK')
+    throw err
+  } finally {
+    client.release()
+  }
 }
 
 export async function useStoreAuthState(): Promise<{
   state: AuthenticationState
   saveCreds: () => Promise<void>
+  /** Resuelve cuando ya se escribieron todas las credenciales pendientes. */
+  flushCreds: () => Promise<void>
   clearAuthState: () => Promise<void>
 }> {
   let creds: AuthenticationCreds
@@ -447,7 +478,13 @@ export async function useStoreAuthState(): Promise<{
     creds = externalCache.creds
   }
 
-  const saveCreds = async (): Promise<void> => {
+  console.log(
+    creds.me?.id
+      ? `[auth] Sesión cargada (${creds.me.id})`
+      : '[auth] Sin sesión previa: se pedirá emparejamiento'
+  )
+
+  const writeCreds = async (): Promise<void> => {
     if (hasPostgresConfig()) {
       await pgSetAuthEntry('creds', creds)
       return
@@ -458,7 +495,19 @@ export async function useStoreAuthState(): Promise<{
     saveExternalAuthStore(current)
   }
 
+  // Las escrituras van en cola: se ejecutan una tras otra y en orden, así una
+  // versión vieja de las credenciales nunca pisa a una más nueva.
+  let credsQueue: Promise<void> = Promise.resolve()
+  const saveCreds = (): Promise<void> => {
+    credsQueue = credsQueue.then(writeCreds).catch(err => {
+      console.error('[auth] Error guardando credenciales:', (err as Error)?.message || err)
+    })
+    return credsQueue
+  }
+  const flushCreds = (): Promise<void> => credsQueue
+
   const clearAuthState = async (): Promise<void> => {
+    console.warn('[auth] Borrando el estado de autenticación guardado.')
     if (hasPostgresConfig()) {
       const pool = getPgPool()
       if (pool) {
@@ -508,17 +557,20 @@ export async function useStoreAuthState(): Promise<{
 
       set: async (data: SignalDataSet): Promise<void> => {
         if (hasPostgresConfig()) {
+          const upserts: Array<[string, unknown]> = []
+          const deletes: string[] = []
           for (const [category, entries] of Object.entries(data)) {
             if (!entries) continue
             for (const [id, value] of Object.entries(entries)) {
               const entryKey = `key:${category}:${id}`
               if (value === null || value === undefined) {
-                await pgDeleteAuthEntry(entryKey)
+                deletes.push(entryKey)
               } else {
-                await pgSetAuthEntry(entryKey, value)
+                upserts.push([entryKey, value])
               }
             }
           }
+          await pgApplyAuthChanges(upserts, deletes)
           return
         }
 
@@ -545,6 +597,7 @@ export async function useStoreAuthState(): Promise<{
   return {
     state,
     saveCreds,
+    flushCreds,
     clearAuthState
   }
 }
