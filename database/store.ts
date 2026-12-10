@@ -1,6 +1,17 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import {
+  BufferJSON,
+  initAuthCreds,
+  proto
+} from '@whiskeysockets/baileys'
+import type {
+  AuthenticationCreds,
+  AuthenticationState,
+  SignalDataSet,
+  SignalDataTypeMap
+} from '@whiskeysockets/baileys'
 import pg from 'pg'
 import type { ChatRecord, DbState, UserRecord } from '../src/types/teto.js'
 
@@ -23,6 +34,11 @@ const DEFAULT_DB: DbState = {
   users: {}
 }
 
+interface AuthStoreData {
+  creds: AuthenticationCreds
+  keys: Record<string, Record<string, unknown>>
+}
+
 let pgPool: pg.Pool | null = null
 let schemaInitialized = false
 
@@ -38,6 +54,11 @@ export function getExternalDbFilePath(): string {
     return path.join(os.homedir(), customPath.slice(2))
   }
   return path.resolve(process.cwd(), customPath)
+}
+
+function getExternalAuthFilePath(): string {
+  const dbFile = getExternalDbFilePath()
+  return path.join(path.dirname(dbFile), 'teto_auth_state.json')
 }
 
 function getPgPool(): pg.Pool | null {
@@ -126,6 +147,12 @@ async function ensurePgSchema(pool: pg.Pool): Promise<void> {
       nickname TEXT,
       affection INTEGER NOT NULL DEFAULT 10,
       memories JSONB NOT NULL DEFAULT '[]'::jsonb,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS teto_auth_state (
+      auth_key TEXT PRIMARY KEY,
+      payload TEXT NOT NULL,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `)
@@ -287,6 +314,216 @@ export async function saveDb(db: DbState): Promise<DbState> {
   }
 
   return saveToExternalFile(normalized)
+}
+
+function serializeAuthValue(value: unknown): string {
+  return JSON.stringify(value, BufferJSON.replacer)
+}
+
+function deserializeAuthValue<T>(raw: string): T {
+  return JSON.parse(raw, BufferJSON.reviver) as T
+}
+
+function loadExternalAuthStore(): AuthStoreData {
+  const authFile = getExternalAuthFilePath()
+  const authDir = path.dirname(authFile)
+  if (!fs.existsSync(authDir)) {
+    fs.mkdirSync(authDir, { recursive: true })
+  }
+
+  if (fs.existsSync(authFile)) {
+    try {
+      const content = fs.readFileSync(authFile, 'utf8')
+      const parsed = deserializeAuthValue<Partial<AuthStoreData>>(content)
+      return {
+        creds: parsed?.creds ? (parsed.creds as AuthenticationCreds) : initAuthCreds(),
+        keys: parsed?.keys && typeof parsed.keys === 'object' ? parsed.keys : {}
+      }
+    } catch (err) {
+      console.error('Error leyendo sesión externa, iniciando nueva:', (err as Error)?.message || err)
+    }
+  }
+
+  return {
+    creds: initAuthCreds(),
+    keys: {}
+  }
+}
+
+function saveExternalAuthStore(storeData: AuthStoreData): void {
+  const authFile = getExternalAuthFilePath()
+  const authDir = path.dirname(authFile)
+  const tempFile = `${authFile}.${process.pid}.tmp`
+  if (!fs.existsSync(authDir)) {
+    fs.mkdirSync(authDir, { recursive: true })
+  }
+  fs.writeFileSync(tempFile, serializeAuthValue(storeData), 'utf8')
+  fs.renameSync(tempFile, authFile)
+}
+
+async function pgGetAuthEntry(key: string): Promise<string | null> {
+  const pool = getPgPool()
+  if (!pool) return null
+  await ensurePgSchema(pool)
+  const res = await pool.query(
+    'SELECT payload FROM teto_auth_state WHERE auth_key = $1 LIMIT 1',
+    [key]
+  )
+  return res.rows[0]?.payload ? String(res.rows[0].payload) : null
+}
+
+async function pgSetAuthEntry(key: string, value: unknown): Promise<void> {
+  const pool = getPgPool()
+  if (!pool) return
+  await ensurePgSchema(pool)
+  const payload = serializeAuthValue(value)
+  await pool.query(
+    `
+      INSERT INTO teto_auth_state (auth_key, payload, updated_at)
+      VALUES ($1, $2, NOW())
+      ON CONFLICT (auth_key) DO UPDATE SET
+        payload = EXCLUDED.payload,
+        updated_at = NOW()
+    `,
+    [key, payload]
+  )
+}
+
+async function pgDeleteAuthEntry(key: string): Promise<void> {
+  const pool = getPgPool()
+  if (!pool) return
+  await ensurePgSchema(pool)
+  await pool.query('DELETE FROM teto_auth_state WHERE auth_key = $1', [key])
+}
+
+export async function useStoreAuthState(): Promise<{
+  state: AuthenticationState
+  saveCreds: () => Promise<void>
+  clearAuthState: () => Promise<void>
+}> {
+  let creds: AuthenticationCreds
+  let externalCache: AuthStoreData | null = null
+
+  if (hasPostgresConfig()) {
+    const rawCreds = await pgGetAuthEntry('creds')
+    creds = rawCreds
+      ? deserializeAuthValue<AuthenticationCreds>(rawCreds)
+      : initAuthCreds()
+  } else {
+    externalCache = loadExternalAuthStore()
+    creds = externalCache.creds
+  }
+
+  const saveCreds = async (): Promise<void> => {
+    if (hasPostgresConfig()) {
+      await pgSetAuthEntry('creds', creds)
+      return
+    }
+    const current = externalCache || loadExternalAuthStore()
+    current.creds = creds
+    externalCache = current
+    saveExternalAuthStore(current)
+  }
+
+  const clearAuthState = async (): Promise<void> => {
+    if (hasPostgresConfig()) {
+      const pool = getPgPool()
+      if (pool) {
+        await ensurePgSchema(pool)
+        await pool.query('DELETE FROM teto_auth_state')
+      }
+      return
+    }
+    const authFile = getExternalAuthFilePath()
+    if (fs.existsSync(authFile)) {
+      fs.unlinkSync(authFile)
+    }
+    externalCache = { creds: initAuthCreds(), keys: {} }
+  }
+
+  const state: AuthenticationState = {
+    creds,
+    keys: {
+      get: async <T extends keyof SignalDataTypeMap>(
+        type: T,
+        ids: string[]
+      ): Promise<{ [id: string]: SignalDataTypeMap[T] }> => {
+        const result: { [id: string]: SignalDataTypeMap[T] } = {}
+
+        if (hasPostgresConfig()) {
+          for (const id of ids) {
+            const raw = await pgGetAuthEntry(`key:${String(type)}:${id}`)
+            if (raw) {
+              let parsed = deserializeAuthValue<SignalDataTypeMap[T]>(raw)
+              if (type === 'app-state-sync-key' && parsed) {
+                parsed = proto.Message.AppStateSyncKeyData.fromObject(
+                  parsed as Record<string, unknown>
+                ) as SignalDataTypeMap[T]
+              }
+              result[id] = parsed
+            }
+          }
+          return result
+        }
+
+        const current = externalCache || loadExternalAuthStore()
+        const bucket = current.keys[String(type)] || {}
+        for (const id of ids) {
+          const item = bucket[id]
+          if (item !== undefined) {
+            let parsed = item as SignalDataTypeMap[T]
+            if (type === 'app-state-sync-key' && parsed) {
+              parsed = proto.Message.AppStateSyncKeyData.fromObject(
+                parsed as Record<string, unknown>
+              ) as SignalDataTypeMap[T]
+            }
+            result[id] = parsed
+          }
+        }
+        return result
+      },
+
+      set: async (data: SignalDataSet): Promise<void> => {
+        if (hasPostgresConfig()) {
+          for (const [category, entries] of Object.entries(data)) {
+            if (!entries) continue
+            for (const [id, value] of Object.entries(entries)) {
+              const entryKey = `key:${category}:${id}`
+              if (value === null || value === undefined) {
+                await pgDeleteAuthEntry(entryKey)
+              } else {
+                await pgSetAuthEntry(entryKey, value)
+              }
+            }
+          }
+          return
+        }
+
+        const current = externalCache || loadExternalAuthStore()
+        for (const [category, entries] of Object.entries(data)) {
+          if (!entries) continue
+          if (!current.keys[category]) {
+            current.keys[category] = {}
+          }
+          for (const [id, value] of Object.entries(entries)) {
+            if (value === null || value === undefined) {
+              delete current.keys[category][id]
+            } else {
+              current.keys[category][id] = value
+            }
+          }
+        }
+        externalCache = current
+        saveExternalAuthStore(current)
+      }
+    }
+  }
+
+  return {
+    state,
+    saveCreds,
+    clearAuthState
+  }
 }
 
 export function getDbInfo(): { driver: 'postgresql' | 'external-json'; target: string } {
