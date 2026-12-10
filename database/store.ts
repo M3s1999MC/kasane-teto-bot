@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import pg from 'pg'
+import type { ChatRecord, DbState, UserRecord } from '../src/types/teto.js'
 
 const { Pool } = pg
 
@@ -12,7 +13,7 @@ const DEFAULT_EXTERNAL_DB_FILE = path.resolve(
   'teto_db.json'
 )
 
-const DEFAULT_DB = {
+const DEFAULT_DB: DbState = {
   meta: {
     version: 1,
     createdAt: new Date().toISOString(),
@@ -22,14 +23,14 @@ const DEFAULT_DB = {
   users: {}
 }
 
-let pgPool = null
+let pgPool: pg.Pool | null = null
 let schemaInitialized = false
 
-export function hasPostgresConfig() {
+export function hasPostgresConfig(): boolean {
   return Boolean((process.env.DATABASE_URL || '').trim())
 }
 
-export function getExternalDbFilePath() {
+export function getExternalDbFilePath(): string {
   const customPath = (process.env.TETO_DB_PATH || '').trim()
   if (!customPath) return DEFAULT_EXTERNAL_DB_FILE
 
@@ -39,10 +40,10 @@ export function getExternalDbFilePath() {
   return path.resolve(process.cwd(), customPath)
 }
 
-function getPgPool() {
+function getPgPool(): pg.Pool | null {
   if (!hasPostgresConfig()) return null
   if (!pgPool) {
-    const connectionString = process.env.DATABASE_URL.trim()
+    const connectionString = (process.env.DATABASE_URL || '').trim()
     const needsSsl =
       process.env.PGSSLMODE === 'require' ||
       connectionString.includes('sslmode=require') ||
@@ -62,19 +63,13 @@ function getPgPool() {
   return pgPool
 }
 
-export function normalizeDb(raw) {
-  const base = {
-    meta: {
-      version: 1,
-      createdAt: raw?.meta?.createdAt || new Date().toISOString(),
-      updatedAt: raw?.meta?.updatedAt || new Date().toISOString()
-    },
-    chats: raw?.chats && typeof raw.chats === 'object' ? raw.chats : {},
-    users: raw?.users && typeof raw.users === 'object' ? raw.users : {}
-  }
+export function normalizeDb(raw: Partial<DbState> | null | undefined): DbState {
+  const rawChats = raw?.chats && typeof raw.chats === 'object' ? raw.chats : {}
+  const rawUsers = raw?.users && typeof raw.users === 'object' ? raw.users : {}
 
-  for (const [chatId, chat] of Object.entries(base.chats)) {
-    base.chats[chatId] = {
+  const chats: Record<string, ChatRecord> = {}
+  for (const [chatId, chat] of Object.entries(rawChats)) {
+    chats[chatId] = {
       prefix: typeof chat?.prefix === 'string' && chat.prefix.trim() ? chat.prefix.trim() : '#',
       muted: Boolean(chat?.muted),
       mood: typeof chat?.mood === 'string' && chat.mood.trim() ? chat.mood.trim() : 'tsundere_animada',
@@ -82,13 +77,14 @@ export function normalizeDb(raw) {
     }
   }
 
-  for (const [userId, user] of Object.entries(base.users)) {
+  const users: Record<string, UserRecord> = {}
+  for (const [userId, user] of Object.entries(rawUsers)) {
     const rawAff =
       typeof user?.affection === 'number' && !Number.isNaN(user.affection)
         ? user.affection
         : 10
 
-    base.users[userId] = {
+    users[userId] = {
       nickname:
         typeof user?.nickname === 'string' && user.nickname.trim()
           ? user.nickname.trim()
@@ -102,10 +98,18 @@ export function normalizeDb(raw) {
     }
   }
 
-  return base
+  return {
+    meta: {
+      version: 1,
+      createdAt: raw?.meta?.createdAt || new Date().toISOString(),
+      updatedAt: raw?.meta?.updatedAt || new Date().toISOString()
+    },
+    chats,
+    users
+  }
 }
 
-async function ensurePgSchema(pool) {
+async function ensurePgSchema(pool: pg.Pool): Promise<void> {
   if (schemaInitialized) return
   await pool.query(`
     CREATE TABLE IF NOT EXISTS teto_chats (
@@ -128,7 +132,7 @@ async function ensurePgSchema(pool) {
   schemaInitialized = true
 }
 
-function loadFromExternalFile() {
+function loadFromExternalFile(): DbState {
   const dbFile = getExternalDbFilePath()
   const dbDir = path.dirname(dbFile)
   const backupFile = `${dbFile}.bak.json`
@@ -139,13 +143,13 @@ function loadFromExternalFile() {
 
   if (fs.existsSync(dbFile)) {
     try {
-      const raw = JSON.parse(fs.readFileSync(dbFile, 'utf8'))
+      const raw = JSON.parse(fs.readFileSync(dbFile, 'utf8')) as Partial<DbState>
       return normalizeDb(raw)
     } catch (err) {
-      console.error('Error leyendo archivo externo de BD, probando respaldo:', err?.message || err)
+      console.error('Error leyendo archivo externo de BD, probando respaldo:', (err as Error)?.message || err)
       if (fs.existsSync(backupFile)) {
         try {
-          const bak = JSON.parse(fs.readFileSync(backupFile, 'utf8'))
+          const bak = JSON.parse(fs.readFileSync(backupFile, 'utf8')) as Partial<DbState>
           return normalizeDb(bak)
         } catch {}
       }
@@ -158,7 +162,7 @@ function loadFromExternalFile() {
   return fresh
 }
 
-function saveToExternalFile(db) {
+function saveToExternalFile(db: DbState): DbState {
   const dbFile = getExternalDbFilePath()
   const dbDir = path.dirname(dbFile)
   const backupFile = `${dbFile}.bak.json`
@@ -182,9 +186,10 @@ function saveToExternalFile(db) {
   return normalized
 }
 
-export async function loadDb() {
+export async function loadDb(): Promise<DbState> {
   if (hasPostgresConfig()) {
     const pool = getPgPool()
+    if (!pool) return loadFromExternalFile()
     await ensurePgSchema(pool)
 
     const [chatsRes, usersRes] = await Promise.all([
@@ -192,22 +197,22 @@ export async function loadDb() {
       pool.query('SELECT user_id, nickname, affection, memories FROM teto_users')
     ])
 
-    const chats = {}
+    const chats: Record<string, ChatRecord> = {}
     for (const row of chatsRes.rows) {
-      chats[row.chat_id] = {
-        prefix: row.prefix,
-        muted: row.muted,
-        mood: row.mood,
+      chats[String(row.chat_id)] = {
+        prefix: String(row.prefix || '#'),
+        muted: Boolean(row.muted),
+        mood: String(row.mood || 'tsundere_animada'),
         history: Array.isArray(row.history) ? row.history : []
       }
     }
 
-    const users = {}
+    const users: Record<string, UserRecord> = {}
     for (const row of usersRes.rows) {
-      users[row.user_id] = {
-        nickname: row.nickname,
-        affection: row.affection,
-        memories: Array.isArray(row.memories) ? row.memories : []
+      users[String(row.user_id)] = {
+        nickname: row.nickname ? String(row.nickname) : null,
+        affection: typeof row.affection === 'number' ? row.affection : 10,
+        memories: Array.isArray(row.memories) ? row.memories.map(String) : []
       }
     }
 
@@ -217,11 +222,12 @@ export async function loadDb() {
   return loadFromExternalFile()
 }
 
-export async function saveDb(db) {
+export async function saveDb(db: DbState): Promise<DbState> {
   const normalized = normalizeDb(db)
 
   if (hasPostgresConfig()) {
     const pool = getPgPool()
+    if (!pool) return saveToExternalFile(normalized)
     await ensurePgSchema(pool)
 
     const client = await pool.connect()
@@ -283,7 +289,7 @@ export async function saveDb(db) {
   return saveToExternalFile(normalized)
 }
 
-export function getDbInfo() {
+export function getDbInfo(): { driver: 'postgresql' | 'external-json'; target: string } {
   if (hasPostgresConfig()) {
     return {
       driver: 'postgresql',
