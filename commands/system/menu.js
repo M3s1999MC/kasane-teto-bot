@@ -4,12 +4,22 @@ import { getChatPrefix } from '../../src/core/prefix.js'
 
 const MEDIA_DIR = path.resolve('media')
 const PTV_PATH = path.join(MEDIA_DIR, 'ptv_teto.mp4')
-const BANNER_PATH = path.join(MEDIA_DIR, 'banner.png')
+const MENU_IMAGE_CANDIDATES = [
+  path.join(MEDIA_DIR, 'images', 'teto_repertorio.png'),
+  path.join(MEDIA_DIR, 'teto_repertorio.png')
+]
 
 // Firma estética propia de Kasane Teto: espirales, baguette y acento carmesí
 const TETO_TOP = `╭── 🌀 🥖 ── ♦ ── 🥖 🌀 ──╮`
 const TETO_MID = `├── 🌀 ─────────────────── 🌀 ──┤`
 const TETO_BOT = `╰── 🥖 🌀 ── ♦ ── 🌀 🥖 ──╯`
+
+function resolveMenuImagePath() {
+  for (const candidate of MENU_IMAGE_CANDIDATES) {
+    if (fs.existsSync(candidate)) return candidate
+  }
+  return null
+}
 
 function getTetoMoodHeader(mood, affection, userTag) {
   switch (mood) {
@@ -253,9 +263,10 @@ async function sendOptionalPtv(sock, chatId, msg) {
   )
 }
 
-async function sendBannerOrText(sock, chatId, captionText, mentions = [], msg = null) {
-  if (fs.existsSync(BANNER_PATH)) {
-    const imageBuffer = await fs.promises.readFile(BANNER_PATH)
+async function sendMenuImageOrText(sock, chatId, captionText, mentions = [], msg = null) {
+  const imagePath = resolveMenuImagePath()
+  if (imagePath) {
+    const imageBuffer = await fs.promises.readFile(imagePath)
     return sock.sendMessage(
       chatId,
       {
@@ -278,7 +289,7 @@ export const menuCommand = {
   name: 'repertorio',
   aliases: ['cartel', 'indice'],
   category: 'Sistema, prefijo y control',
-  description: 'Envía PTV (si existe), banner y el menú completo o una sección con diseño propio de Kasane Teto.',
+  description: 'Envía PTV (si existe), imagen de repertorio y el menú completo o una sección con diseño propio de Kasane Teto.',
 
   async execute({ sock, chatId, senderId, msg, rawArgs, chatRecord, userRecord, store }) {
     const prefix = getChatPrefix(chatRecord)
@@ -290,7 +301,7 @@ export const menuCommand = {
     if (query) {
       if (['secciones', 'lista', 'categorias', 'categorías'].includes(normalizeQuery(query))) {
         await sendOptionalPtv(sock, chatId, msg)
-        await sendBannerOrText(sock, chatId, formatSectionsList(prefix), [senderId], msg)
+        await sendMenuImageOrText(sock, chatId, formatSectionsList(prefix), [senderId], msg)
         return
       }
 
@@ -320,7 +331,7 @@ export const menuCommand = {
         TETO_BOT
       ].join('\n')
 
-      await sendBannerOrText(sock, chatId, text, [senderId], msg)
+      await sendMenuImageOrText(sock, chatId, text, [senderId], msg)
       return
     }
 
@@ -345,6 +356,6 @@ export const menuCommand = {
       TETO_BOT
     ].join('\n')
 
-    await sendBannerOrText(sock, chatId, `${header}\n\n${body}\n${footer}`, [senderId], msg)
+    await sendMenuImageOrText(sock, chatId, `${header}\n\n${body}\n${footer}`, [senderId], msg)
   }
 }
