@@ -41,6 +41,9 @@ let dbStore: DbState | null = null
 let reconnectTimer: NodeJS.Timeout | null = null
 let reconnectAttempts = 0
 
+// Guarda IDs de mensajes enviados por el bot para evitar bucles cuando fromMe es true.
+const recentBotMessageIds = new Set<string>()
+
 const pairingState: PairingState = {
   status: 'starting',
   qrText: null,
@@ -62,6 +65,15 @@ function touchPairingState(patch: Partial<PairingState>): void {
   Object.assign(pairingState, patch, {
     lastUpdated: new Date().toISOString()
   })
+}
+
+function trackBotSentMessage(sent: unknown): void {
+  const id = (sent as { key?: { id?: string | null } } | undefined)?.key?.id
+  if (!id) return
+  recentBotMessageIds.add(id)
+  setTimeout(() => {
+    recentBotMessageIds.delete(id)
+  }, 30_000)
 }
 
 function extractMessageText(msg: proto.IWebMessageInfo): string {
@@ -125,17 +137,32 @@ function normalizeJid(jid?: string | null): string {
   return jid.replace(/:\d+@/, '@').toLowerCase()
 }
 
-function isReplyToBotMessage(msg: proto.IWebMessageInfo, sock: WASocket): boolean {
-  const quotedParticipant = normalizeJid(getContextInfo(msg)?.participant)
-  if (!quotedParticipant) return false
-
-  const botJid = normalizeJid(sock.user?.id)
-  const botLid = normalizeJid(sock.user?.lid)
-
-  return Boolean(
-    (botJid && quotedParticipant === botJid) ||
-      (botLid && quotedParticipant === botLid)
+function getParticipantJid(msg: proto.IWebMessageInfo): string {
+  const key = msg.key as (proto.IMessageKey & { participantAlt?: string }) | undefined
+  const ctx = getContextInfo(msg) as (proto.IContextInfo & { participantAlt?: string }) | null | undefined
+  return (
+    key?.participant ||
+    key?.participantAlt ||
+    ctx?.participant ||
+    ctx?.participantAlt ||
+    key?.remoteJid ||
+    ''
   )
+}
+
+function isReplyToBotMessage(msg: proto.IWebMessageInfo, sock: WASocket): boolean {
+  const ctx = getContextInfo(msg) as (proto.IContextInfo & { participantAlt?: string }) | null | undefined
+  const quotedCandidates = [ctx?.participant, ctx?.participantAlt]
+    .map(normalizeJid)
+    .filter(Boolean)
+
+  if (quotedCandidates.length === 0) return false
+
+  const botIds = [sock.user?.id, sock.user?.lid]
+    .map(normalizeJid)
+    .filter(Boolean)
+
+  return quotedCandidates.some(q => botIds.includes(q))
 }
 
 function mentionsTetoName(text: string): boolean {
@@ -544,14 +571,17 @@ async function handleIncomingMessage(
   msg: proto.IWebMessageInfo
 ): Promise<void> {
   const key = msg.key
-  if (!msg.message || !key || key.fromMe) return
+  if (!msg.message || !key) return
+
+  // Evita bucles cuando el propio bot envía mensajes (incluso si fromMe es true).
+  if (key.id && recentBotMessageIds.has(key.id)) return
 
   const chatId = key.remoteJid
-  if (!chatId || chatId === 'status@broadcast') return
+  if (!chatId) return
 
   if (messageAgeSeconds(msg) > MAX_MESSAGE_AGE_S) return
 
-  const senderId = key.participant || chatId
+  const senderId = getParticipantJid(msg)
   const text = extractMessageText(msg)
   if (!text) return
 
@@ -567,8 +597,22 @@ async function handleIncomingMessage(
     const command = rawCmd ? findCommand(rawCmd) : undefined
 
     if (command) {
+      const wrappedSock = new Proxy(sock, {
+        get(target, prop, receiver) {
+          const val = Reflect.get(target, prop, receiver)
+          if (prop === 'sendMessage' && typeof val === 'function') {
+            return async (...args: unknown[]) => {
+              const sent = await (val as (...a: unknown[]) => Promise<unknown>).apply(target, args)
+              trackBotSentMessage(sent)
+              return sent
+            }
+          }
+          return typeof val === 'function' ? val.bind(target) : val
+        }
+      })
+
       await command.execute({
-        sock,
+        sock: wrappedSock,
         chatId,
         senderId,
         msg,
@@ -580,24 +624,29 @@ async function handleIncomingMessage(
       stateChanged = true
     }
   } else if (!chatRecord.muted && shouldTriggerTetoAi(msg, text, sock)) {
-      try {
-        const result = await handleTetoAiChat({
+    try {
+      const result = await handleTetoAiChat({
+        chatId,
+        promptText: text,
+        chatRecord,
+        userRecord,
+        quotedText: getQuotedText(msg)
+      })
+
+      if (result.ok && result.text) {
+        const sent = await sock.sendMessage(
           chatId,
-          promptText: text,
-          chatRecord,
-          userRecord,
-          quotedText: getQuotedText(msg)
-        })
-  
-        if (result.ok && result.text) {
-          await sock.sendMessage(chatId, { text: result.text }, { quoted: msg as never })
-          stateChanged = true
-        }
-      } catch (err) {
-        console.error('Error generando respuesta de IA:', (err as Error)?.message || err)
+          { text: result.text },
+          { quoted: msg as never }
+        )
+        trackBotSentMessage(sent)
+        stateChanged = true
       }
+    } catch (err) {
+      console.error('Error generando respuesta de IA:', (err as Error)?.message || err)
     }
-  
+  }
+
   if (stateChanged) {
     await saveDb(store)
   }
