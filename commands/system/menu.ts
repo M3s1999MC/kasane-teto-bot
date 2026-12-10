@@ -2,50 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { WASocket, proto } from '@whiskeysockets/baileys'
 import { getChatPrefix } from '../../src/core/prefix.js'
-
-export type TetoMood =
-  | 'tsundere_animada'
-  | 'dramatica'
-  | 'alegre'
-  | 'cansada'
-  | 'sarcástica'
-  | 'cercana'
-
-export interface ChatRecord {
-  prefix?: string
-  muted?: boolean
-  mood?: TetoMood | string
-  history?: Array<{ role: 'user' | 'teto'; text: string; ts: number }>
-}
-
-export interface UserRecord {
-  nickname?: string | null
-  affection?: number
-  memories?: string[]
-}
-
-export interface BotStore {
-  chats?: Record<string, ChatRecord>
-  users?: Record<string, UserRecord>
-}
-
-export interface CommandContext {
-  sock: WASocket
-  chatId: string
-  senderId: string
-  msg?: proto.IWebMessageInfo
-  rawArgs?: string
-  chatRecord?: ChatRecord
-  userRecord?: UserRecord
-  store?: BotStore
-}
-
-export interface MenuSection {
-  id: string
-  label: string
-  aliases: string[]
-  content: string
-}
+import type { BotCommand, CommandContext, MenuSection } from '../../src/types/teto.js'
 
 const MEDIA_DIR = path.resolve(process.cwd(), 'media')
 const PTV_PATH = path.join(MEDIA_DIR, 'ptv_teto.mp4')
@@ -63,6 +20,244 @@ function resolveMenuImagePath(): string | null {
     if (fs.existsSync(candidate)) return candidate
   }
   return null
+}
+
+function getTetoMoodHeader(mood: string, affection: number, userTag: string): string {
+  switch (mood) {
+    case 'dramatica':
+      return `¡Ay, qué tragedia cósmica tener que sacar esta lista para @${userTag}! ¿Acaso no ves que estoy custodiando el pan? Bueno, mira:`
+    case 'cansada':
+      return `*Bostezo*... ¿Otra vez tú, @${userTag}? Mis 31 años ya no dan para repetir lo mismo diez veces, pero aquí tienes lo que pediste:`
+    case 'alegre':
+    case 'cercana':
+      return `¡Ajá! Al fin te dejas ver, @${userTag} *(afinidad: ${affection})*. No creas que te extrañé ni nada... pero ya que llegaste, revisa esto:`
+    case 'sarcástica':
+      return `Uy, qué originalidad, @${userTag}, pidiendo el menú. Tranquilo, no muerdo... a menos que intentes quedarte con mi baguette.`
+    case 'tsundere_animada':
+    default:
+      return `¡Hmph! No es que esté aburrida esperándote, @${userTag}, pero ya que pediste el menú, abre bien los ojos y ni se te ocurra decirme "taladros" ni asustarme con ratas:`
+  }
+}
+
+function getSystemPanel(sock: WASocket, store: CommandContext['store']): string {
+  let version = '0.1.0'
+  try {
+    const pkgPath = path.join(process.cwd(), 'package.json')
+    if (fs.existsSync(pkgPath)) {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { version?: string }
+      if (pkg?.version) version = String(pkg.version)
+    }
+  } catch {}
+
+  const usersCount = store?.users && typeof store.users === 'object'
+    ? Object.keys(store.users).length
+    : 0
+  const chatsCount = store?.chats && typeof store.chats === 'object'
+    ? Object.keys(store.chats).length
+    : 0
+
+  const now = new Date()
+  const dateStr = new Intl.DateTimeFormat('es-CO', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'America/Bogota'
+  }).format(now)
+
+  const timeStr = new Intl.DateTimeFormat('es-CO', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'America/Bogota'
+  }).format(now)
+
+  const sockWithSubBot = sock as WASocket & {
+    isSubBot?: boolean
+    user?: WASocket['user'] & { isSubBot?: boolean }
+  }
+  const mode = sockWithSubBot?.isSubBot || sockWithSubBot?.user?.isSubBot
+    ? 'Sub-Teto'
+    : 'Principal'
+
+  return [
+    `♦ *Unidad*   : ${mode} (v${version})`,
+    `♦ *Lore*     : 31 años · broma de 2008 · twin drills`,
+    `♦ *Reloj*    : ${dateStr} · ${timeStr}`,
+    `♦ *Registro* : ${Number(usersCount).toLocaleString('en-US')} perfiles · ${Number(chatsCount).toLocaleString('en-US')} chats`
+  ].join('\n')
+}
+
+const SECTIONS: MenuSection[] = [
+  {
+    id: 'sistema',
+    label: 'sistema',
+    aliases: ['sistema', 'prefijo', 'control', 'llave', 'pulso'],
+    content: [
+      '🌀 *01 · SISTEMA & PREFIJO*',
+      '  🥖 #repertorio (#cartel, #indice) — Abre el menú o una sección',
+      '  🥖 #llave (#signo, #prefijo) — Cambia o reinicia el prefijo',
+      '  🥖 #pulso (#vibra, #estado) — Revisa humor, afinidad y memoria',
+      '  🥖 #latido (#ritmo, #senal) — Confirma que sigo activa'
+    ].join('\n')
+  },
+  {
+    id: 'memoria',
+    label: 'memoria',
+    aliases: ['memoria', 'recuerdos', 'contexto', 'anota', 'baul'],
+    content: [
+      '🌀 *02 · MEMORIA & RECUERDOS*',
+      '  🥖 #anota (#guarda, #graba) — Guarda un dato o preferencia',
+      '  🥖 #borra (#olvida, #descarta) — Borra un recuerdo puntual',
+      '  🥖 #recuerdos (#baul, #archivo) — Lista lo que tengo guardado',
+      '  🥖 #limpia (#resetea, #borrahilo) — Limpia el hilo reciente'
+    ].join('\n')
+  },
+  {
+    id: 'teto',
+    label: 'teto',
+    aliases: ['teto', 'personalidad', 'sentimientos', 'lore', 'baguette', 'drama'],
+    content: [
+      '🌀 *03 · TETO, LORE & BAGUETTE*',
+      '  🥖 #humor (#animo, #genio) — Mira o ajusta mi estado emocional',
+      '  🥖 #afinidad (#cercania, #lazo) — Mide qué tanta confianza hay',
+      '  🥖 #escena (#drama, #teatro) — Una escena dramática porque sí',
+      '  🥖 #baguette (#pan, #horneado) — ¡Trae pan y compártelo!'
+    ].join('\n')
+  },
+  {
+    id: 'stickers',
+    label: 'stickers',
+    aliases: ['stickers', 'sticker', 'estampa', 'cromo', 'visual'],
+    content: [
+      '🌀 *04 · ESTAMPAS & VISUAL*',
+      '  🥖 #estampa (#cromo, #fichaimg) — Imagen, GIF o clip a sticker',
+      '  🥖 #desarma (#extrae, #aimg) — Saca la imagen de un sticker',
+      '  🥖 #rotulo (#pie, #leyenda) — Añade texto a imagen o sticker',
+      '  🥖 #espejo (#voltea, #reflejo) — Voltea horizontalmente'
+    ].join('\n')
+  },
+  {
+    id: 'voxstickers',
+    label: 'voxstickers',
+    aliases: ['voxstickers', 'vozestampa', 'audio', 'voz', 'sonido', 'eco'],
+    content: [
+      '🌀 *05 · VOZ + ESTAMPA*',
+      '  🥖 #vozestampa (#eco, #canto) — Sticker + nota de voz/audio',
+      '  🥖 #voxlinea (#frasevoz, #hablateto) — Sticker con voz de Teto',
+      '  🥖 #reaccionvox (#reacciona, #golpe) — Reacción con sticker y audio',
+      '  🥖 #catalogo_vox (#voces, #audios) — Audios listos para usar'
+    ].join('\n')
+  },
+  {
+    id: 'juegos',
+    label: 'juegos',
+    aliases: ['juegos', 'juego', 'azar', 'suerte', 'dado', 'trivia'],
+    content: [
+      '🌀 *06 · JUEGOS & SUERTE*',
+      '  🥖 #lanzamiento (#dado, #tirada) — Dado o número aleatorio',
+      '  🥖 #veredicto (#elige, #sorteo) — Elige entre opciones con /',
+      '  🥖 #trivia (#pregunta, #quiz) — Ronda rápida de preguntas',
+      '  🥖 #piedrapapel (#ppt, #duelo_manos) — Reto contra Teto'
+    ].join('\n')
+  },
+  {
+    id: 'grupo',
+    label: 'grupo',
+    aliases: ['grupo', 'relaciones', 'dinamicas', 'social', 'quimica'],
+    content: [
+      '🌀 *07 · GRUPO & CHISPAS*',
+      '  🥖 #quimica (#chispas, #afinidades) — Mide química o dinámica',
+      '  🥖 #encuesta (#votacion, #sondeo) — Votación rápida en el chat',
+      '  🥖 #ranking (#top, #podio) — Top de actividad o puntos',
+      '  🥖 #presentacion (#bienvenida) — Saludo para quien llega'
+    ].join('\n')
+  },
+  {
+    id: 'utilidades',
+    label: 'utilidades',
+    aliases: ['utilidades', 'util', 'texto', 'creatividad', 'herramientas'],
+    content: [
+      '🌀 *08 · TEXTO & INGENIO*',
+      '  🥖 #pista (#dato, #curiosidad) — Un dato curioso sin rodeos',
+      '  🥖 #definicion (#significado, #glosario) — Explica con estilo Teto',
+      '  🥖 #traduce (#versiona, #idioma_texto) — Traduce o adapta texto',
+      '  🥖 #reformula (#reescribe, #mejora) — Cambia el tono de un texto'
+    ].join('\n')
+  },
+  {
+    id: 'musica',
+    label: 'musica',
+    aliases: ['musica', 'música', 'ritmo', 'vocal', 'anime', 'indie', 'lore_teto'],
+    content: [
+      '🌀 *09 · RITMO, VOCAL & LORE*',
+      '  🥖 #cancion (#tema, #pista_mus) — Sugiere canción según el ánimo',
+      '  🥖 #letra_vibra (#estrofa, #verso_teto) — Estrofa o idea con ritmo',
+      '  🥖 #lore_check (#dato_teto, #trivia_teto) — Dato o trivia de Teto',
+      '  🥖 #frase_iconica (#cita_teto, #slogan) — Frase con gancho'
+    ].join('\n')
+  },
+  {
+    id: 'admin',
+    label: 'admin',
+    aliases: ['admin', 'administracion', 'administración', 'seguridad', 'mantenimiento'],
+    content: [
+      '🌀 *10 · CONTROL & MANTENIMIENTO*',
+      '  🥖 #admin_check (#permisos, #rol_chat) — Revisa permisos del chat',
+      '  🥖 #antispam (#freno, #moderacion) — Control básico anti-flood',
+      '  🥖 #diagnostico (#salud, #check_bot) — Estado de memoria y red',
+      '  🥖 #respaldo (#backup, #exporta_mem) — Respaldo seguro de datos'
+    ].join('\n')
+  }
+]
+
+function normalizeQuery(value = ''): string {
+  return String(value)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s_-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function findSection(query = ''): MenuSection | null {
+  const clean = normalizeQuery(query)
+  if (!clean) return null
+
+  for (const sec of SECTIONS) {
+    const pool = [sec.id, sec.label, ...(sec.aliases || [])].map(normalizeQuery)
+    if (pool.includes(clean)) return sec
+  }
+
+  for (const sec of SECTIONS) {
+    const pool = [sec.id, sec.label, ...(sec.aliases || [])].map(normalizeQuery)
+    if (pool.some(item => item.includes(clean) || clean.includes(item))) return sec
+  }
+
+  return null
+}
+
+function applyPrefix(text: string, prefix = '#'): string {
+  if (!prefix || prefix === '#') return text
+  return text.replace(/(^|[\s🥖])#/g, `$1${prefix}`)
+}
+
+function formatSectionsList(prefix = '#'): string {
+  const lines = SECTIONS.map((sec, idx) => {
+    const num = String(idx + 1).padStart(2, '0')
+    const tags = Array.from(new Set([sec.label, ...(sec.aliases || [])])).join(', ')
+    return `🌀 *${num} · ${sec.label}* — _variantes:_ ${tags}`
+  }).join('\n')
+
+  return [
+    TETO_TOP,
+    '♦ *SECCIONES DE KASANE TETO*',
+    TETO_MID,
+    lines,
+    TETO_MID,
+    `🥖 *Ejemplo:* \`${prefix}repertorio teto\``,
+    TETO_BOT
+  ].join('\n')
 }
 
 async function sendOptionalPtv(
@@ -103,30 +298,77 @@ async function sendMenuImageOrText(
   )
 }
 
-export const menuCommand = {
+export const menuCommand: BotCommand = {
   name: 'repertorio',
   aliases: ['cartel', 'indice'],
   category: 'Sistema, prefijo y control',
   description: 'Envía PTV (si existe), imagen de repertorio y el menú o sección de Kasane Teto.',
 
-  async execute({ sock, chatId, senderId, msg, rawArgs, chatRecord, userRecord }: CommandContext) {
+  async execute({ sock, chatId, senderId, msg, rawArgs, chatRecord, userRecord, store }: CommandContext) {
     const prefix = getChatPrefix(chatRecord)
     const userTag = (senderId || '').split('@')[0]
     const mood = chatRecord?.mood || 'tsundere_animada'
     const affection = userRecord?.affection ?? 10
     const query = (rawArgs || '').trim()
 
+    if (query) {
+      if (['secciones', 'lista', 'categorias', 'categorías'].includes(normalizeQuery(query))) {
+        await sendOptionalPtv(sock, chatId, msg)
+        await sendMenuImageOrText(sock, chatId, formatSectionsList(prefix), [senderId], msg)
+        return
+      }
+
+      const section = findSection(query)
+      if (!section) {
+        await sock.sendMessage(
+          chatId,
+          {
+            text: `¡Hmph! No existe ninguna sección llamada *"${query}"*, @${userTag}. No te inventes nombres.\n\n${formatSectionsList(prefix)}`,
+            mentions: [senderId]
+          },
+          msg ? { quoted: msg as never } : undefined
+        )
+        return
+      }
+
+      await sendOptionalPtv(sock, chatId, msg)
+      const sectionBody = applyPrefix(section.content, prefix)
+      const text = [
+        TETO_TOP,
+        '♦ *KASANE TETO · SECCIÓN ACTIVA*',
+        `🌀 *Prefijo:* \`${prefix}\` · *Humor:* ${mood} · *Afinidad:* ${affection}`,
+        TETO_MID,
+        sectionBody,
+        TETO_MID,
+        `🥖 *Tip:* Usa \`${prefix}repertorio secciones\` para ver todas las categorías.`,
+        TETO_BOT
+      ].join('\n')
+
+      await sendMenuImageOrText(sock, chatId, text, [senderId], msg)
+      return
+    }
+
     await sendOptionalPtv(sock, chatId, msg)
 
-    const fallbackText = [
+    const systemPanel = getSystemPanel(sock, store)
+    const header = [
       TETO_TOP,
       '♦ *KASANE TETO · REPERTORIO*',
-      `¡Hmph! Aquí tienes tu consulta, @${userTag} *(prefijo: \`${prefix}\` · humor: ${mood} · afinidad: ${affection})*.`,
+      getTetoMoodHeader(mood, affection, userTag),
       TETO_MID,
-      query ? `Sección solicitada: *${query}*` : 'Repertorio general de 10 secciones.',
+      systemPanel,
+      `♦ *Prefijo*  : \`${prefix}\` *(humor: ${mood} · afinidad: ${affection})*`,
+      TETO_MID
+    ].join('\n')
+
+    const body = SECTIONS.map(sec => applyPrefix(sec.content, prefix)).join('\n\n')
+    const footer = [
+      TETO_MID,
+      `🥖 Pide una sección con \`${prefix}repertorio <sección>\` o cambia el prefijo con \`${prefix}llave <símbolo>\`.`,
+      '🌀 No me dejes sola mucho tiempo, ¿vale?',
       TETO_BOT
     ].join('\n')
 
-    await sendMenuImageOrText(sock, chatId, fallbackText, senderId ? [senderId] : [], msg)
+    await sendMenuImageOrText(sock, chatId, `${header}\n\n${body}\n${footer}`, [senderId], msg)
   }
 }
