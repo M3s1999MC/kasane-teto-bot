@@ -324,6 +324,23 @@ function deserializeAuthValue<T>(raw: string): T {
   return JSON.parse(raw, BufferJSON.reviver) as T
 }
 
+/**
+ * Único punto donde un valor sin tipar (leído de PostgreSQL o del JSON externo)
+ * se convierte a SignalDataTypeMap[T]. Evita TS2352 porque el cast parte de
+ * `unknown` y la comparación `type === ...` no estrecha el genérico T.
+ */
+function reviveSignalValue<T extends keyof SignalDataTypeMap>(
+  type: T,
+  value: unknown
+): SignalDataTypeMap[T] {
+  if (type === 'app-state-sync-key' && value && typeof value === 'object') {
+    return proto.Message.AppStateSyncKeyData.fromObject(
+      value as Record<string, unknown>
+    ) as unknown as SignalDataTypeMap[T]
+  }
+  return value as SignalDataTypeMap[T]
+}
+
 function loadExternalAuthStore(): AuthStoreData {
   const authFile = getExternalAuthFilePath()
   const authDir = path.dirname(authFile)
@@ -370,6 +387,22 @@ async function pgGetAuthEntry(key: string): Promise<string | null> {
     [key]
   )
   return res.rows[0]?.payload ? String(res.rows[0].payload) : null
+}
+
+/** Lee varias entradas en una sola consulta (útil cuando Baileys pide muchos ids). */
+async function pgGetAuthEntries(keys: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  const pool = getPgPool()
+  if (!pool || keys.length === 0) return out
+  await ensurePgSchema(pool)
+  const res = await pool.query(
+    'SELECT auth_key, payload FROM teto_auth_state WHERE auth_key = ANY($1::text[])',
+    [keys]
+  )
+  for (const row of res.rows) {
+    out.set(String(row.auth_key), String(row.payload))
+  }
+  return out
 }
 
 async function pgSetAuthEntry(key: string, value: unknown): Promise<void> {
@@ -451,16 +484,12 @@ export async function useStoreAuthState(): Promise<{
         const result: { [id: string]: SignalDataTypeMap[T] } = {}
 
         if (hasPostgresConfig()) {
+          const prefix = `key:${String(type)}:`
+          const rows = await pgGetAuthEntries(ids.map(id => `${prefix}${id}`))
           for (const id of ids) {
-            const raw = await pgGetAuthEntry(`key:${String(type)}:${id}`)
+            const raw = rows.get(`${prefix}${id}`)
             if (raw) {
-              let parsed = deserializeAuthValue<SignalDataTypeMap[T]>(raw)
-              if (type === 'app-state-sync-key' && parsed) {
-                parsed = proto.Message.AppStateSyncKeyData.fromObject(
-                  parsed as Record<string, unknown>
-                ) as SignalDataTypeMap[T]
-              }
-              result[id] = parsed
+              result[id] = reviveSignalValue(type, deserializeAuthValue<unknown>(raw))
             }
           }
           return result
@@ -470,14 +499,8 @@ export async function useStoreAuthState(): Promise<{
         const bucket = current.keys[String(type)] || {}
         for (const id of ids) {
           const item = bucket[id]
-          if (item !== undefined) {
-            let parsed = item as SignalDataTypeMap[T]
-            if (type === 'app-state-sync-key' && parsed) {
-              parsed = proto.Message.AppStateSyncKeyData.fromObject(
-                parsed as Record<string, unknown>
-              ) as SignalDataTypeMap[T]
-            }
-            result[id] = parsed
+          if (item !== undefined && item !== null) {
+            result[id] = reviveSignalValue(type, item)
           }
         }
         return result
