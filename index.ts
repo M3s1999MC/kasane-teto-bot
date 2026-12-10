@@ -580,23 +580,25 @@ async function handleIncomingMessage(
       stateChanged = true
     }
   } else if (!chatRecord.muted && shouldTriggerTetoAi(msg, text, sock)) {
-    try {
-      const reply = await handleTetoAiChat({
-        promptText: text,
-        chatRecord,
-        userRecord,
-        quotedText: getQuotedText(msg)
-      })
-
-      if (reply) {
-        await sock.sendMessage(chatId, { text: reply }, { quoted: msg as never })
-        stateChanged = true
+      try {
+        const result = await handleTetoAiChat({
+          chatId,
+          promptText: text,
+          chatRecord,
+          userRecord,
+          quotedText: getQuotedText(msg)
+        })
+  
+        if (result.ok && result.text) {
+          await sock.sendMessage(chatId, { text: result.text }, { quoted: msg as never })
+          stateChanged = true
+        } else if (result.notice) {
+          await sock.sendMessage(chatId, { text: result.notice }, { quoted: msg as never })
+        }
+      } catch (err) {
+        console.error('Error generando respuesta de IA:', (err as Error)?.message || err)
       }
-    } catch (err) {
-      console.error('Error generando respuesta de IA:', (err as Error)?.message || err)
     }
-  }
-
   if (stateChanged) {
     await saveDb(store)
   }
