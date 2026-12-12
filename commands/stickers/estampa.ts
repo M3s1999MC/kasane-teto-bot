@@ -99,12 +99,12 @@ async function loadOptionalSharp(): Promise<
   }
 }
 
-async function tryConvertWithSharp(input: Buffer, isAnimated: boolean): Promise<Buffer | null> {
+async function tryConvertWithSharp(input: Buffer): Promise<Buffer | null> {
   try {
     const sharpFn = await loadOptionalSharp()
     if (!sharpFn) return null
 
-    return await sharpFn(input, isAnimated ? { animated: true } : undefined)
+    return await sharpFn(input)
       .resize(512, 512, {
         fit: 'contain',
         background: { r: 0, g: 0, b: 0, alpha: 0 }
@@ -135,10 +135,12 @@ async function tryConvertWithFfmpeg(input: Buffer, kind: 'image' | 'video'): Pro
             'scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000',
             '-vcodec',
             'libwebp',
-            '-loop',
-            '0',
+            '-q:v',
+            '80',
             '-preset',
             'picture',
+            '-loop',
+            '0',
             '-an',
             '-vsync',
             '0',
@@ -149,15 +151,17 @@ async function tryConvertWithFfmpeg(input: Buffer, kind: 'image' | 'video'): Pro
             '-i',
             inPath,
             '-t',
-            '5',
+            '4',
             '-vf',
-            'fps=12,scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000',
+            'fps=10,scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000',
             '-vcodec',
             'libwebp',
-            '-loop',
-            '0',
+            '-q:v',
+            '70',
             '-preset',
             'default',
+            '-loop',
+            '0',
             '-an',
             '-vsync',
             '0',
@@ -174,52 +178,47 @@ async function tryConvertWithFfmpeg(input: Buffer, kind: 'image' | 'video'): Pro
   }
 }
 
-/**
- * Construye un contenedor EXIF compatible con WhatsApp para stickers WebP
- * usando las etiquetas estándar `sticker-pack-name` y `sticker-pack-publisher`.
- */
+function isValidWebp(buf: Buffer): boolean {
+  return (
+    buf.length >= 16 &&
+    buf.toString('ascii', 0, 4) === 'RIFF' &&
+    buf.toString('ascii', 8, 12) === 'WEBP'
+  )
+}
+
 function buildWhatsappStickerExif(meta: StickerMetadata): Buffer {
   const jsonPayload = Buffer.from(
     JSON.stringify({
       'sticker-pack-id': 'kasane-teto-bot',
-      'sticker-pack-name': meta.packName,
-      'sticker-pack-publisher': meta.authorName,
+      'sticker-pack-name': meta.packName.slice(0, 90),
+      'sticker-pack-publisher': meta.authorName.slice(0, 90),
       emojis: ['🥖']
     }),
     'utf8'
   )
 
-  // Cabecera TIFF estándar (Little Endian "II") + EXIF IFD mínimo (1 tag: 0x5741 = "WA" custom JSON)
+  const lenBuf = Buffer.alloc(4)
+  lenBuf.writeUInt32LE(jsonPayload.length, 0)
+
+  // Cabecera TIFF (8 bytes) + IFD0 con 1 tag (2 + 12 + 4 = 18 bytes) => offset datos = 26 (0x1a)
   const tiffHeader = Buffer.from([
-    0x49, 0x49, 0x2a, 0x00, // Little endian, magic 42
-    0x08, 0x00, 0x00, 0x00, // Offset al IFD0 = 8
-    0x01, 0x00,             // 1 entrada en IFD0
-    0x41, 0x57,             // Tag 0x5741 ('WA')
-    0x07, 0x00,             // Type UNDEFINED (7)
-    ...(() => {
-      const lenBuf = Buffer.alloc(4)
-      lenBuf.writeUInt32LE(jsonPayload.length, 0)
-      return [...lenBuf]
-    })(),
-    0x1a, 0x00, 0x00, 0x00  // Offset del payload desde inicio de TIFF: 8 + 2 + 12 + 4 = 26 (0x1a)
+    0x49, 0x49, 0x2a, 0x00,
+    0x08, 0x00, 0x00, 0x00,
+    0x01, 0x00,
+    0x41, 0x57,
+    0x07, 0x00,
+    ...lenBuf,
+    0x1a, 0x00, 0x00, 0x00
   ])
 
-  const exifPrefix = Buffer.from('Exif\0\0', 'ascii')
-  return Buffer.concat([exifPrefix, tiffHeader, jsonPayload])
+  return Buffer.concat([Buffer.from('Exif\0\0', 'ascii'), tiffHeader, jsonPayload])
 }
 
-/**
- * Inserta o reemplaza el chunk `EXIF` dentro de un archivo RIFF/WEBP.
- */
 function injectWebpExif(webpBuffer: Buffer, exifData: Buffer): Buffer {
-  if (
-    webpBuffer.length < 12 ||
-    webpBuffer.toString('ascii', 0, 4) !== 'RIFF' ||
-    webpBuffer.toString('ascii', 8, 12) !== 'WEBP'
-  ) {
-    return webpBuffer
-  }
+  if (!isValidWebp(webpBuffer)) return webpBuffer
 
+  // En WebP animado (VP8X) algunos clientes rechazan modificar chunks si no se actualiza el flag EXIF
+  const hasVp8x = webpBuffer.toString('ascii', 12, 16) === 'VP8X'
   const chunks: Buffer[] = []
   let offset = 12
 
@@ -231,12 +230,22 @@ function injectWebpExif(webpBuffer: Buffer, exifData: Buffer): Buffer {
 
     if (nextOffset > webpBuffer.length) break
 
-    // Omitimos EXIF previo si existiera para reemplazarlo limpiamente
     if (fourCC !== 'EXIF') {
-      chunks.push(webpBuffer.subarray(offset, nextOffset))
+      let chunkSlice = Buffer.from(webpBuffer.subarray(offset, nextOffset))
+      // Activa el bit EXIF (bit 3 => 0x08) en los flags de VP8X si existe
+      if (fourCC === 'VP8X' && chunkSize >= 10) {
+        chunkSlice[8] = (chunkSlice[8] ?? 0) | 0x08
+      }
+      chunks.push(chunkSlice)
     }
 
     offset = nextOffset
+  }
+
+  // Si no había VP8X y el archivo es WebP simple (VP8 / VP8L), lo devolvemos sin alterar
+  // para evitar que clientes estrictos rechacen el contenedor
+  if (!hasVp8x) {
+    return webpBuffer
   }
 
   const exifHeader = Buffer.alloc(8)
@@ -327,14 +336,14 @@ export const estampaCommand: BotCommand = {
     const isAnimatedVideo = target.kind === 'video'
     let webpBuffer = isAnimatedVideo
       ? await tryConvertWithFfmpeg(rawBuffer, 'video')
-      : (await tryConvertWithSharp(rawBuffer, false)) ||
+      : (await tryConvertWithSharp(rawBuffer)) ||
         (await tryConvertWithFfmpeg(rawBuffer, 'image'))
 
-    if (!webpBuffer) {
+    if (!webpBuffer || !isValidWebp(webpBuffer)) {
       await sock.sendMessage(
         chatId,
         {
-          text: `🌀 No pude convertir la imagen a WebP porque falta \`ffmpeg\` o \`sharp\` en el entorno, @${userTag}.`,
+          text: `🌀 No pude convertir la imagen o clip a WebP válido (revisa si \`ffmpeg\` está instalado en el entorno), @${userTag}.`,
           mentions
         },
         quoteOpt
@@ -342,6 +351,8 @@ export const estampaCommand: BotCommand = {
       return
     }
 
+    // Solo inyectamos EXIF si el WebP ya tiene cabecera VP8X (como los WebP animados de ffmpeg)
+    // o si se desea conservar metadatos sin romper VP8/VP8L simples.
     const metadata = await resolveStickerMetadata(sock, chatId, senderId, msg)
     const exifBuffer = buildWhatsappStickerExif(metadata)
     const finalStickerBuffer = injectWebpExif(webpBuffer, exifBuffer)
