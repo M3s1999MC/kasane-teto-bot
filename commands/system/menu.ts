@@ -134,21 +134,10 @@ const SECTIONS: MenuSection[] = [
     content: [
       '🌀 *04 · ESTAMPAS & VISUAL*',
       '  🥖 #estampa (#cromo, #fichaimg) — Imagen, GIF o clip a sticker',
+      '  🥖 #vozestampa (#eco, #canto) — Sticker + nota de voz/audio',
       '  🥖 #desarma (#extrae, #aimg) — Saca la imagen de un sticker',
       '  🥖 #rotulo (#pie, #leyenda) — Añade texto a imagen o sticker',
       '  🥖 #espejo (#voltea, #reflejo) — Voltea horizontalmente'
-    ].join('\n')
-  },
-  {
-    id: 'voxstickers',
-    label: 'voxstickers',
-    aliases: ['voxstickers', 'vozestampa', 'audio', 'voz', 'sonido', 'eco'],
-    content: [
-      '🌀 *05 · VOZ + ESTAMPA*',
-      '  🥖 #vozestampa (#eco, #canto) — Sticker + nota de voz/audio',
-      '  🥖 #voxlinea (#frasevoz, #hablateto) — Sticker con voz de Teto',
-      '  🥖 #reaccionvox (#reacciona, #golpe) — Reacción con sticker y audio',
-      '  🥖 #catalogo_vox (#voces, #audios) — Audios listos para usar'
     ].join('\n')
   },
   {
@@ -156,7 +145,7 @@ const SECTIONS: MenuSection[] = [
     label: 'juegos',
     aliases: ['juegos', 'juego', 'azar', 'suerte', 'dado', 'trivia'],
     content: [
-      '🌀 *06 · JUEGOS & SUERTE*',
+      '🌀 *05 · JUEGOS & SUERTE*',
       '  🥖 #lanzamiento (#dado, #tirada) — Dado o número aleatorio',
       '  🥖 #veredicto (#elige, #sorteo) — Elige entre opciones con /',
       '  🥖 #trivia (#pregunta, #quiz) — Ronda rápida de preguntas',
@@ -168,7 +157,7 @@ const SECTIONS: MenuSection[] = [
     label: 'grupo',
     aliases: ['grupo', 'relaciones', 'dinamicas', 'social', 'quimica'],
     content: [
-      '🌀 *07 · GRUPO & CHISPAS*',
+      '🌀 *06 · GRUPO & CHISPAS*',
       '  🥖 #quimica (#chispas, #afinidades) — Mide química o dinámica',
       '  🥖 #encuesta (#votacion, #sondeo) — Votación rápida en el chat',
       '  🥖 #ranking (#top, #podio) — Top de actividad o puntos',
@@ -180,7 +169,7 @@ const SECTIONS: MenuSection[] = [
     label: 'utilidades',
     aliases: ['utilidades', 'util', 'texto', 'creatividad', 'herramientas'],
     content: [
-      '🌀 *08 · TEXTO & INGENIO*',
+      '🌀 *07 · TEXTO & INGENIO*',
       '  🥖 #pista (#dato, #curiosidad) — Un dato curioso sin rodeos',
       '  🥖 #definicion (#significado, #glosario) — Explica con estilo Teto',
       '  🥖 #traduce (#versiona, #idioma_texto) — Traduce o adapta texto',
@@ -192,7 +181,7 @@ const SECTIONS: MenuSection[] = [
     label: 'musica',
     aliases: ['musica', 'música', 'ritmo', 'vocal', 'anime', 'indie', 'lore_teto'],
     content: [
-      '🌀 *09 · RITMO, VOCAL & LORE*',
+      '🌀 *08 · RITMO, VOCAL & LORE*',
       '  🥖 #cancion (#tema, #pista_mus) — Sugiere canción según el ánimo',
       '  🥖 #letra_vibra (#estrofa, #verso_teto) — Estrofa o idea con ritmo',
       '  🥖 #lore_check (#dato_teto, #trivia_teto) — Dato o trivia de Teto',
@@ -204,7 +193,7 @@ const SECTIONS: MenuSection[] = [
     label: 'admin',
     aliases: ['admin', 'administracion', 'administración', 'seguridad', 'mantenimiento'],
     content: [
-      '🌀 *10 · CONTROL & MANTENIMIENTO*',
+      '🌀 *9 · CONTROL & MANTENIMIENTO*',
       '  🥖 #admin_check (#permisos, #rol_chat) — Revisa permisos del chat',
       '  🥖 #antispam (#freno, #moderacion) — Control básico anti-flood',
       '  🥖 #diagnostico (#salud, #check_bot) — Estado de memoria y red',
