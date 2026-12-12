@@ -6,8 +6,6 @@ import { promisify } from 'node:util'
 import {
   downloadContentFromMessage,
   generateWAMessageFromContent,
-  getWAUploadToServer,
-  prepareWAMessageMedia,
   proto
 } from '@whiskeysockets/baileys'
 import { getChatPrefix } from '../../src/core/prefix.js'
@@ -154,9 +152,6 @@ function encodeVarint(value: number): Buffer {
   return Buffer.from(bytes)
 }
 
-/**
- * Codifica un StickerMessage con el campo 26 (audioMessage) adjunto en wire format protobuf.
- */
 function buildSoundStickerMessage(
   stickerMsgObj: proto.IMessage['stickerMessage'],
   audioMsgObj: proto.IMessage['audioMessage']
@@ -168,7 +163,6 @@ function buildSoundStickerMessage(
     proto.Message.AudioMessage.encode(audioMsgObj!).finish()
   )
 
-  // Campo 26, wire type 2 (length-delimited): (26 << 3) | 2 = 210 = 0xd2
   const fieldTag = encodeVarint((26 << 3) | 2)
   const fieldLen = encodeVarint(encodedAudio.length)
   const patchedStickerBytes = Buffer.concat([
@@ -190,31 +184,40 @@ async function trySendSoundSticker(
   msg: proto.IWebMessageInfo | undefined
 ): Promise<boolean> {
   try {
-    const uploadFn =
+    const baileysMod = (await import('@whiskeysockets/baileys')) as Record<string, unknown>
+    const prepareFn = baileysMod.prepareWAMessageMedia as
+      | ((content: Record<string, unknown>, opts: Record<string, unknown>) => Promise<Record<string, unknown>>)
+      | undefined
+    const uploadHelper = baileysMod.getWAUploadToServer as
+      | ((s: unknown, logger?: unknown) => unknown)
+      | undefined
+
+    const sockUpload =
       typeof (sock as unknown as { waUploadToServer?: unknown }).waUploadToServer === 'function'
-        ? ((sock as unknown as { waUploadToServer: (...args: unknown[]) => Promise<unknown> })
-            .waUploadToServer as never)
-        : typeof getWAUploadToServer === 'function'
-          ? getWAUploadToServer(sock as never, sock.logger as never)
+        ? (sock as unknown as { waUploadToServer: unknown }).waUploadToServer
+        : typeof uploadHelper === 'function'
+          ? uploadHelper(sock, sock.logger)
           : null
 
-    if (!uploadFn) return false
+    if (!prepareFn || !sockUpload || typeof generateWAMessageFromContent !== 'function') {
+      return false
+    }
 
-    const stickerPrepared = await prepareWAMessageMedia(
-      { sticker: stickerBuffer } as never,
-      { upload: uploadFn as never }
+    const stickerPrepared = await prepareFn(
+      { sticker: stickerBuffer },
+      { upload: sockUpload }
     )
-    const audioPrepared = await prepareWAMessageMedia(
+    const audioPrepared = await prepareFn(
       {
         audio: audioBuffer,
         mimetype: 'audio/ogg; codecs=opus',
         ptt: false
-      } as never,
-      { upload: uploadFn as never }
+      },
+      { upload: sockUpload }
     )
 
-    const stickerMsgObj = stickerPrepared.stickerMessage
-    const audioMsgObj = audioPrepared.audioMessage
+    const stickerMsgObj = stickerPrepared.stickerMessage as proto.IMessage['stickerMessage'] | undefined
+    const audioMsgObj = audioPrepared.audioMessage as proto.IMessage['audioMessage'] | undefined
 
     if (!stickerMsgObj || !audioMsgObj) return false
 
