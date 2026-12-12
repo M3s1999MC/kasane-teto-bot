@@ -626,17 +626,21 @@ async function handleIncomingMessage(
         }
       })
 
-      await command.execute({
-        sock: wrappedSock,
-        chatId,
-        senderId,
-        msg,
-        rawArgs: rest.join(' '),
-        chatRecord,
-        userRecord,
-        store
-      })
-      stateChanged = true
+      try {
+        await command.execute({
+          sock: wrappedSock,
+          chatId,
+          senderId,
+          msg,
+          rawArgs: rest.join(' '),
+          chatRecord,
+          userRecord,
+          store
+        })
+        stateChanged = true
+      } catch (err) {
+        console.error(`Error en comando "${command.name}":`, (err as Error)?.message || err)
+      }
     }
   }
 
