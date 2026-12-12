@@ -13,6 +13,7 @@ import { llaveCommand } from './commands/system/llave.js'
 import { estampaCommand } from './commands/stickers/estampa.js'
 import { desarmaCommand } from './commands/stickers/desarma.js'
 import { rotuloCommand } from './commands/stickers/rotulo.js'
+import { espejoCommand } from './commands/stickers/espejo.js'
 import {
   getDbInfo,
   getOrCreateChat,
@@ -31,7 +32,8 @@ const COMMANDS: BotCommand[] = [
   llaveCommand,
   estampaCommand,
   desarmaCommand,
-  rotuloCommand
+  rotuloCommand,
+  espejoCommand
 ]
 const WEB_PORT = Number(process.env.PAIRING_PORT || process.env.PORT || 3000)
 /** Si está definido, el panel de emparejamiento exige ?token=... */
