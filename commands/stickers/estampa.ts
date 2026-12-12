@@ -17,6 +17,11 @@ type MediaTarget =
   | { kind: 'image'; message: ImageMsg }
   | { kind: 'video'; message: VideoMsg }
 
+interface StickerMetadata {
+  packName: string
+  authorName: string
+}
+
 function unwrapMessage(m: proto.IMessage | null | undefined): proto.IMessage | null | undefined {
   if (!m) return m
   return (
@@ -85,7 +90,9 @@ async function loadOptionalSharp(): Promise<
     const mod = await dynamicImport('sharp')
     const candidate = mod?.default || mod
     return typeof candidate === 'function'
-      ? (candidate as ReturnType<typeof loadOptionalSharp> extends Promise<infer R> ? NonNullable<R> : never)
+      ? (candidate as ReturnType<typeof loadOptionalSharp> extends Promise<infer R>
+          ? NonNullable<R>
+          : never)
       : null
   } catch {
     return null
@@ -167,6 +174,124 @@ async function tryConvertWithFfmpeg(input: Buffer, kind: 'image' | 'video'): Pro
   }
 }
 
+/**
+ * Construye un contenedor EXIF compatible con WhatsApp para stickers WebP
+ * usando las etiquetas estándar `sticker-pack-name` y `sticker-pack-publisher`.
+ */
+function buildWhatsappStickerExif(meta: StickerMetadata): Buffer {
+  const jsonPayload = Buffer.from(
+    JSON.stringify({
+      'sticker-pack-id': 'kasane-teto-bot',
+      'sticker-pack-name': meta.packName,
+      'sticker-pack-publisher': meta.authorName,
+      emojis: ['🥖']
+    }),
+    'utf8'
+  )
+
+  // Cabecera TIFF estándar (Little Endian "II") + EXIF IFD mínimo (1 tag: 0x5741 = "WA" custom JSON)
+  const tiffHeader = Buffer.from([
+    0x49, 0x49, 0x2a, 0x00, // Little endian, magic 42
+    0x08, 0x00, 0x00, 0x00, // Offset al IFD0 = 8
+    0x01, 0x00,             // 1 entrada en IFD0
+    0x41, 0x57,             // Tag 0x5741 ('WA')
+    0x07, 0x00,             // Type UNDEFINED (7)
+    ...(() => {
+      const lenBuf = Buffer.alloc(4)
+      lenBuf.writeUInt32LE(jsonPayload.length, 0)
+      return [...lenBuf]
+    })(),
+    0x1a, 0x00, 0x00, 0x00  // Offset del payload desde inicio de TIFF: 8 + 2 + 12 + 4 = 26 (0x1a)
+  ])
+
+  const exifPrefix = Buffer.from('Exif\0\0', 'ascii')
+  return Buffer.concat([exifPrefix, tiffHeader, jsonPayload])
+}
+
+/**
+ * Inserta o reemplaza el chunk `EXIF` dentro de un archivo RIFF/WEBP.
+ */
+function injectWebpExif(webpBuffer: Buffer, exifData: Buffer): Buffer {
+  if (
+    webpBuffer.length < 12 ||
+    webpBuffer.toString('ascii', 0, 4) !== 'RIFF' ||
+    webpBuffer.toString('ascii', 8, 12) !== 'WEBP'
+  ) {
+    return webpBuffer
+  }
+
+  const chunks: Buffer[] = []
+  let offset = 12
+
+  while (offset + 8 <= webpBuffer.length) {
+    const fourCC = webpBuffer.toString('ascii', offset, offset + 4)
+    const chunkSize = webpBuffer.readUInt32LE(offset + 4)
+    const paddedSize = chunkSize + (chunkSize % 2)
+    const nextOffset = offset + 8 + paddedSize
+
+    if (nextOffset > webpBuffer.length) break
+
+    // Omitimos EXIF previo si existiera para reemplazarlo limpiamente
+    if (fourCC !== 'EXIF') {
+      chunks.push(webpBuffer.subarray(offset, nextOffset))
+    }
+
+    offset = nextOffset
+  }
+
+  const exifHeader = Buffer.alloc(8)
+  exifHeader.write('EXIF', 0, 'ascii')
+  exifHeader.writeUInt32LE(exifData.length, 4)
+  const exifPadding = exifData.length % 2 === 1 ? Buffer.from([0x00]) : Buffer.alloc(0)
+  chunks.push(Buffer.concat([exifHeader, exifData, exifPadding]))
+
+  const body = Buffer.concat(chunks)
+  const riffHeader = Buffer.alloc(12)
+  riffHeader.write('RIFF', 0, 'ascii')
+  riffHeader.writeUInt32LE(4 + body.length, 4)
+  riffHeader.write('WEBP', 8, 'ascii')
+
+  return Buffer.concat([riffHeader, body])
+}
+
+async function resolveStickerMetadata(
+  sock: CommandContext['sock'],
+  chatId: string,
+  senderId: string,
+  msg: proto.IWebMessageInfo
+): Promise<StickerMetadata> {
+  const botName = (process.env.BOT_NAME || sock.user?.name || 'Kasane Teto').trim()
+  const requesterName = (
+    msg?.pushName ||
+    (senderId || '').split('@')[0] ||
+    'Usuario'
+  ).trim()
+
+  const isGroup = chatId.endsWith('@g.us')
+  let groupLabel = 'Chat privado'
+
+  if (isGroup) {
+    try {
+      const meta = await sock.groupMetadata(chatId)
+      const subject = (meta?.subject || 'Grupo').trim()
+      const memberCount = Array.isArray(meta?.participants)
+        ? meta.participants.length
+        : meta?.size
+      groupLabel =
+        typeof memberCount === 'number' && memberCount > 0
+          ? `${subject} (${memberCount} miembros)`
+          : subject
+    } catch {
+      groupLabel = 'Grupo'
+    }
+  }
+
+  return {
+    packName: `${botName} · ${groupLabel}`,
+    authorName: `Pedido por: ${requesterName}`
+  }
+}
+
 export const estampaCommand: BotCommand = {
   name: 'estampa',
   aliases: ['cromo', 'fichaimg'],
@@ -217,10 +342,14 @@ export const estampaCommand: BotCommand = {
       return
     }
 
+    const metadata = await resolveStickerMetadata(sock, chatId, senderId, msg)
+    const exifBuffer = buildWhatsappStickerExif(metadata)
+    const finalStickerBuffer = injectWebpExif(webpBuffer, exifBuffer)
+
     await sock.sendMessage(
       chatId,
       {
-        sticker: webpBuffer
+        sticker: finalStickerBuffer
       } as never,
       quoteOpt
     )
