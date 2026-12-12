@@ -29,6 +29,12 @@ const WEB_PORT = Number(process.env.PAIRING_PORT || process.env.PORT || 3000)
 const PAIRING_TOKEN = (process.env.PAIRING_TOKEN || '').trim()
 /** Mensajes más viejos que esto (segundos) se ignoran, p. ej. el backlog tras reconectar. */
 const MAX_MESSAGE_AGE_S = Number(process.env.MAX_MESSAGE_AGE_S || 120)
+/** URL opcional (p. ej. https://tu-app.onrender.com/healthz) para hacer ping periódico. */
+const KEEPALIVE_URL = (
+  process.env.KEEPALIVE_URL ||
+  (process.env.RENDER_EXTERNAL_URL ? `${process.env.RENDER_EXTERNAL_URL.replace(/\/+$/, '')}/healthz` : '')
+).trim()
+const KEEPALIVE_INTERVAL_MS = Number(process.env.KEEPALIVE_INTERVAL_MS || 5 * 60_000)
 
 interface PairingState {
   status: 'starting' | 'waiting_auth' | 'connected' | 'reconnecting'
@@ -43,6 +49,7 @@ let activeSocket: WASocket | null = null
 let httpServerStarted = false
 let dbStore: DbState | null = null
 let reconnectTimer: NodeJS.Timeout | null = null
+let keepAliveTimer: NodeJS.Timeout | null = null
 let reconnectAttempts = 0
 
 // Guarda IDs de mensajes enviados por el bot para evitar bucles cuando fromMe es true.
@@ -56,6 +63,34 @@ const pairingState: PairingState = {
   lastUpdated: new Date().toISOString(),
   errorMessage: null
 }
+
+// Filtra el error ruidoso de Baileys al reintentar envíos fallidos tras hibernación/sesión LID.
+function installBaileysLogFilter(): void {
+  const origStdoutWrite = process.stdout.write.bind(process.stdout)
+  const origStderrWrite = process.stderr.write.bind(process.stderr)
+
+  const shouldSuppress = (chunk: unknown): boolean => {
+    const str =
+      typeof chunk === 'string'
+        ? chunk
+        : Buffer.isBuffer(chunk)
+          ? chunk.toString('utf8')
+          : ''
+    return str.includes('"error in sending message again"') && str.includes('not-acceptable')
+  }
+
+  process.stdout.write = ((chunk: unknown, ...args: unknown[]) => {
+    if (shouldSuppress(chunk)) return true
+    return (origStdoutWrite as (...a: unknown[]) => boolean)(chunk, ...args)
+  }) as typeof process.stdout.write
+
+  process.stderr.write = ((chunk: unknown, ...args: unknown[]) => {
+    if (shouldSuppress(chunk)) return true
+    return (origStderrWrite as (...a: unknown[]) => boolean)(chunk, ...args)
+  }) as typeof process.stderr.write
+}
+
+installBaileysLogFilter()
 
 // Red de seguridad: un error suelto ya no tumba el proceso.
 process.on('unhandledRejection', reason => {
@@ -181,7 +216,7 @@ function shouldTriggerTetoAi(
   return isReplyToBotMessage(msg, sock) || mentionsTetoName(text)
 }
 
-// --- Panel de emparejamiento ---------------------------------------------------
+// --- Panel de emparejamiento y Keep-Alive ---------------------------------------
 
 function tokensMatch(provided: string, expected: string): boolean {
   const a = Buffer.from(provided)
@@ -199,6 +234,27 @@ function isAuthorized(req: http.IncomingMessage, url: URL): boolean {
 function sendJson(res: http.ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
   res.end(JSON.stringify(body))
+}
+
+function startKeepAlivePinger(): void {
+  if (!KEEPALIVE_URL || keepAliveTimer) return
+
+  const pingOnce = async () => {
+    try {
+      const res = await fetch(KEEPALIVE_URL, {
+        method: 'GET',
+        signal: AbortSignal.timeout(10_000)
+      })
+      if (!res.ok) {
+        console.warn(`[keepalive] ${KEEPALIVE_URL} respondió con status ${res.status}`)
+      }
+    } catch (err) {
+      console.warn('[keepalive] Error en ping:', (err as Error)?.message || err)
+    }
+  }
+
+  keepAliveTimer = setInterval(pingOnce, Math.max(60_000, KEEPALIVE_INTERVAL_MS))
+  keepAliveTimer.unref?.()
 }
 
 function renderPairingHtml(): string {
@@ -546,6 +602,7 @@ function startPairingWebServer(): void {
 
   server.listen(WEB_PORT, () => {
     console.log(`Página de emparejamiento lista en el puerto ${WEB_PORT}`)
+    startKeepAlivePinger()
   })
 }
 
@@ -679,7 +736,7 @@ export async function startTetoBot(): Promise<void> {
   const sock = makeWASocket({
     version,
     auth: state,
-    logger: pino({ level: process.env.LOG_LEVEL || 'warn' })
+    logger: pino({ level: process.env.BAILEYS_LOG_LEVEL || 'silent' })
   })
 
   activeSocket = sock
