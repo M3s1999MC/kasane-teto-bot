@@ -19,7 +19,6 @@ import {
   saveDb,
   useStoreAuthState
 } from './database/tetoDb.js'
-import { handleTetoAiChat } from './handlers/aiChat.js'
 import { getChatPrefix } from './src/core/prefix.js'
 import type { BotCommand, DbState } from './src/types/teto.js'
 
@@ -139,19 +138,6 @@ function getContextInfo(msg: proto.IWebMessageInfo): proto.IContextInfo | null |
   )
 }
 
-function getQuotedText(msg: proto.IWebMessageInfo): string | undefined {
-  const quoted = getContextInfo(msg)?.quotedMessage
-  if (!quoted) return undefined
-  const text = (
-    quoted.conversation ||
-    quoted.extendedTextMessage?.text ||
-    quoted.imageMessage?.caption ||
-    quoted.videoMessage?.caption ||
-    ''
-  ).trim()
-  return text ? text.slice(0, 300) : undefined
-}
-
 function messageAgeSeconds(msg: proto.IWebMessageInfo): number {
   const ts = Number(String(msg.messageTimestamp ?? 0))
   if (!Number.isFinite(ts) || ts <= 0) return 0
@@ -171,11 +157,6 @@ function normalizePhoneNumber(raw: string): string {
   return String(raw || '').replace(/\D/g, '')
 }
 
-function normalizeJid(jid?: string | null): string {
-  if (!jid) return ''
-  return jid.replace(/:\d+@/, '@').toLowerCase()
-}
-
 function getParticipantJid(msg: proto.IWebMessageInfo): string {
   const key = msg.key as (proto.IMessageKey & { participantAlt?: string }) | undefined
   const ctx = getContextInfo(msg) as (proto.IContextInfo & { participantAlt?: string }) | null | undefined
@@ -187,33 +168,6 @@ function getParticipantJid(msg: proto.IWebMessageInfo): string {
     key?.remoteJid ||
     ''
   )
-}
-
-function isReplyToBotMessage(msg: proto.IWebMessageInfo, sock: WASocket): boolean {
-  const ctx = getContextInfo(msg) as (proto.IContextInfo & { participantAlt?: string }) | null | undefined
-  const quotedCandidates = [ctx?.participant, ctx?.participantAlt]
-    .map(normalizeJid)
-    .filter(Boolean)
-
-  if (quotedCandidates.length === 0) return false
-
-  const botIds = [sock.user?.id, sock.user?.lid]
-    .map(normalizeJid)
-    .filter(Boolean)
-
-  return quotedCandidates.some(q => botIds.includes(q))
-}
-
-function mentionsTetoName(text: string): boolean {
-  return /\b(teto|kasane\s+teto)\b/i.test(text)
-}
-
-function shouldTriggerTetoAi(
-  msg: proto.IWebMessageInfo,
-  text: string,
-  sock: WASocket
-): boolean {
-  return isReplyToBotMessage(msg, sock) || mentionsTetoName(text)
 }
 
 // --- Panel de emparejamiento y Keep-Alive ---------------------------------------
@@ -683,28 +637,6 @@ async function handleIncomingMessage(
         store
       })
       stateChanged = true
-    }
-  } else if (!chatRecord.muted && shouldTriggerTetoAi(msg, text, sock)) {
-    try {
-      const result = await handleTetoAiChat({
-        chatId,
-        promptText: text,
-        chatRecord,
-        userRecord,
-        quotedText: getQuotedText(msg)
-      })
-
-      if (result.ok && result.text) {
-        const sent = await sock.sendMessage(
-          chatId,
-          { text: result.text },
-          { quoted: msg as never }
-        )
-        trackBotSentMessage(sent)
-        stateChanged = true
-      }
-    } catch (err) {
-      console.error('Error generando respuesta de IA:', (err as Error)?.message || err)
     }
   }
 
