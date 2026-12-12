@@ -200,7 +200,6 @@ function buildWhatsappStickerExif(meta: StickerMetadata): Buffer {
   const lenBuf = Buffer.alloc(4)
   lenBuf.writeUInt32LE(jsonPayload.length, 0)
 
-  // Cabecera TIFF (8 bytes) + IFD0 con 1 tag (2 + 12 + 4 = 18 bytes) => offset datos = 26 (0x1a)
   const tiffHeader = Buffer.from([
     0x49, 0x49, 0x2a, 0x00,
     0x08, 0x00, 0x00, 0x00,
@@ -217,7 +216,6 @@ function buildWhatsappStickerExif(meta: StickerMetadata): Buffer {
 function injectWebpExif(webpBuffer: Buffer, exifData: Buffer): Buffer {
   if (!isValidWebp(webpBuffer)) return webpBuffer
 
-  // En WebP animado (VP8X) algunos clientes rechazan modificar chunks si no se actualiza el flag EXIF
   const hasVp8x = webpBuffer.toString('ascii', 12, 16) === 'VP8X'
   const chunks: Buffer[] = []
   let offset = 12
@@ -231,8 +229,7 @@ function injectWebpExif(webpBuffer: Buffer, exifData: Buffer): Buffer {
     if (nextOffset > webpBuffer.length) break
 
     if (fourCC !== 'EXIF') {
-      let chunkSlice = Buffer.from(webpBuffer.subarray(offset, nextOffset))
-      // Activa el bit EXIF (bit 3 => 0x08) en los flags de VP8X si existe
+      const chunkSlice = Buffer.from(webpBuffer.subarray(offset, nextOffset))
       if (fourCC === 'VP8X' && chunkSize >= 10) {
         chunkSlice[8] = (chunkSlice[8] ?? 0) | 0x08
       }
@@ -242,8 +239,6 @@ function injectWebpExif(webpBuffer: Buffer, exifData: Buffer): Buffer {
     offset = nextOffset
   }
 
-  // Si no había VP8X y el archivo es WebP simple (VP8 / VP8L), lo devolvemos sin alterar
-  // para evitar que clientes estrictos rechacen el contenedor
   if (!hasVp8x) {
     return webpBuffer
   }
@@ -301,6 +296,45 @@ async function resolveStickerMetadata(
   }
 }
 
+async function reactWithBaguette(
+  sock: CommandContext['sock'],
+  chatId: string,
+  msg: proto.IWebMessageInfo | undefined
+): Promise<void> {
+  const key = msg?.key
+  if (!key?.id) return
+  try {
+    await sock.sendMessage(chatId, {
+      react: {
+        text: '🥖',
+        key
+      }
+    } as never)
+  } catch {
+    // Si falla la reacción en algún chat o cliente, continuamos normal
+  }
+}
+
+async function updateProgressMessage(
+  sock: CommandContext['sock'],
+  chatId: string,
+  statusMsg: unknown,
+  newText: string,
+  mentions: string[]
+): Promise<void> {
+  const key = (statusMsg as { key?: proto.IMessageKey } | undefined)?.key
+  if (!key?.id) return
+  try {
+    await sock.sendMessage(chatId, {
+      text: newText,
+      mentions,
+      edit: key
+    } as never)
+  } catch {
+    // Si el cliente o versión no soporta edición, ignoramos sin interrumpir el flujo
+  }
+}
+
 export const estampaCommand: BotCommand = {
   name: 'estampa',
   aliases: ['cromo', 'fichaimg'],
@@ -312,6 +346,8 @@ export const estampaCommand: BotCommand = {
     const userTag = (senderId || '').split('@')[0] || 'usuario'
     const mentions = senderId ? [senderId] : []
     const quoteOpt = msg ? ({ quoted: msg as never } as const) : undefined
+
+    await reactWithBaguette(sock, chatId, msg)
 
     const target = extractMediaTarget(msg)
     if (!target) {
@@ -326,6 +362,24 @@ export const estampaCommand: BotCommand = {
       return
     }
 
+    const isAnimatedVideo = target.kind === 'video'
+    let statusMsg: unknown = null
+
+    try {
+      statusMsg = await sock.sendMessage(
+        chatId,
+        {
+          text: isAnimatedVideo
+            ? `🌀🥖 *Kasane Teto* está horneando tu sticker animado (clip/GIF)... un momento, @${userTag}.`
+            : `🌀🥖 *Kasane Teto* está preparando tu sticker... aguanta un segundo, @${userTag}.`,
+          mentions
+        },
+        quoteOpt
+      )
+    } catch {
+      statusMsg = null
+    }
+
     const downloadType = target.kind === 'image' ? 'image' : 'video'
     const stream = await downloadContentFromMessage(
       target.message as never,
@@ -333,29 +387,43 @@ export const estampaCommand: BotCommand = {
     )
     const rawBuffer = await streamToBuffer(stream)
 
-    const isAnimatedVideo = target.kind === 'video'
-    let webpBuffer = isAnimatedVideo
+    await updateProgressMessage(
+      sock,
+      chatId,
+      statusMsg,
+      isAnimatedVideo
+        ? `🌀🥖 Convirtiendo cuadros del clip a WebP... no te desesperes, @${userTag}.`
+        : `🌀🥖 Ajustando tamaño y formato del sticker... @${userTag}.`,
+      mentions
+    )
+
+    const webpBuffer = isAnimatedVideo
       ? await tryConvertWithFfmpeg(rawBuffer, 'video')
       : (await tryConvertWithSharp(rawBuffer)) ||
         (await tryConvertWithFfmpeg(rawBuffer, 'image'))
 
     if (!webpBuffer || !isValidWebp(webpBuffer)) {
-      await sock.sendMessage(
+      await updateProgressMessage(
+        sock,
         chatId,
-        {
-          text: `🌀 No pude convertir la imagen o clip a WebP válido (revisa si \`ffmpeg\` está instalado en el entorno), @${userTag}.`,
-          mentions
-        },
-        quoteOpt
+        statusMsg,
+        `❌ No pude convertir la imagen o clip a WebP válido (revisa si \`ffmpeg\` está instalado en el entorno), @${userTag}.`,
+        mentions
       )
       return
     }
 
-    // Solo inyectamos EXIF si el WebP ya tiene cabecera VP8X (como los WebP animados de ffmpeg)
-    // o si se desea conservar metadatos sin romper VP8/VP8L simples.
     const metadata = await resolveStickerMetadata(sock, chatId, senderId, msg)
     const exifBuffer = buildWhatsappStickerExif(metadata)
     const finalStickerBuffer = injectWebpExif(webpBuffer, exifBuffer)
+
+    await updateProgressMessage(
+      sock,
+      chatId,
+      statusMsg,
+      `🥖 ¡Listo! Aquí sale tu estampa recién horneada, @${userTag}.`,
+      mentions
+    )
 
     await sock.sendMessage(
       chatId,
