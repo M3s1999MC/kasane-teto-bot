@@ -15,6 +15,10 @@ import { desarmaCommand } from './commands/stickers/desarma.js'
 import { rotuloCommand } from './commands/stickers/rotulo.js'
 import { espejoCommand } from './commands/stickers/espejo.js'
 import { vozestampaCommand } from './commands/stickers/vozestampa.js'
+import { anotaCommand } from './commands/memory/anota.js'
+import { borraCommand } from './commands/memory/borra.js'
+import { limpiaCommand } from './commands/memory/limpia.js'
+import { recuerdosCommand } from './commands/memory/recuerdos.js'
 import {
   getDbInfo,
   getOrCreateChat,
@@ -35,7 +39,11 @@ const COMMANDS: BotCommand[] = [
   desarmaCommand,
   rotuloCommand,
   espejoCommand,
-  vozestampaCommand
+  vozestampaCommand,
+  anotaCommand,
+  borraCommand,
+  recuerdosCommand,
+  limpiaCommand
 ]
 const WEB_PORT = Number(process.env.PAIRING_PORT || process.env.PORT || 3000)
 /** Si está definido, el panel de emparejamiento exige ?token=... */
