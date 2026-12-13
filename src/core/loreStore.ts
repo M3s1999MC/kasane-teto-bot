@@ -72,7 +72,10 @@ async function getPgPool(): Promise<{
   query: (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>
 } | null> {
   try {
-    const dbMod = (await import('./db.js')) as Record<string, unknown>
+    const dynamicImport = new Function('specifier', 'return import(specifier)') as (
+      specifier: string
+    ) => Promise<Record<string, unknown>>
+    const dbMod = await dynamicImport('./db.js')
     const pool = (dbMod.pool || dbMod.default || dbMod.db) as
       | {
           query?: (
