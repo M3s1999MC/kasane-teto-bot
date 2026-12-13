@@ -1,11 +1,18 @@
+import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { promisify } from 'node:util'
 import type { WASocket, proto } from '@whiskeysockets/baileys'
 import { getChatPrefix } from '../../src/core/prefix.js'
 import type { BotCommand, CommandContext, MenuSection } from '../../src/types/teto.js'
 
+const execFileAsync = promisify(execFile)
+
 const MEDIA_DIR = path.resolve(process.cwd(), 'media')
 const PTV_PATH = path.join(MEDIA_DIR, 'ptv_teto.mp4')
+const PTV_TIKTOK_URL =
+  'https://www.tiktok.com/@xevilstrafe/video/7717329255251676417?is_from_webapp=1&sender_device=pc&web_id=7693692132779492882'
+
 const MENU_IMAGE_CANDIDATES = [
   path.join(MEDIA_DIR, 'images', 'teto_repertorio.png'),
   path.join(MEDIA_DIR, 'teto_repertorio.png')
@@ -14,6 +21,8 @@ const MENU_IMAGE_CANDIDATES = [
 const TETO_TOP = '╭── 🌀 🥖 ── ♦ ── 🥖 🌀 ──╮'
 const TETO_MID = '├── 🌀 ─────────────────── 🌀 ──┤'
 const TETO_BOT = '╰── 🥖 🌀 ── ♦ ── 🌀 🥖 ──╯'
+
+let ptvDownloadPromise: Promise<boolean> | null = null
 
 function resolveMenuImagePath(): string | null {
   for (const candidate of MENU_IMAGE_CANDIDATES) {
@@ -104,26 +113,11 @@ const SECTIONS: MenuSection[] = [
     ].join('\n')
   },
   {
-    id: 'economia',
-    label: 'economia',
-    aliases: ['economia', 'economía', 'panaderia', 'panadería', 'cesta', 'boveda'],
-    content: [
-      '🌀 *02 · ECONOMÍA & PANADERÍA*',
-      '  🥖 #cesta (#migas, #alacena) — Revisa tu saldo en mano y caja fuerte',
-      '  🥖 #desayuno (#racion, #reparto) — Reclama tu ración diaria cada 24 h',
-      '  🥖 #hornear (#amasar, #encargo) — Trabaja en la panadería por baguettes',
-      '  🥖 #convida (#invita, #comparte) — Comparte baguettes con otro usuario',
-      '  🥖 #boveda (#caja, #guardar) — Mete baguettes en la caja fuerte',
-      '  🥖 #retirapan (#sacar, #retira) — Saca baguettes de la caja fuerte',
-      '  🥖 #vitrina (#podio, #panaderos) — Ranking de baguettes del chat'
-    ].join('\n')
-  },
-  {
     id: 'memoria',
     label: 'memoria',
     aliases: ['memoria', 'recuerdos', 'contexto', 'anota', 'baul'],
     content: [
-      '🌀 *03 · MEMORIA & RECUERDOS*',
+      '🌀 *02 · MEMORIA & RECUERDOS*',
       '  🥖 #anota (#guarda, #graba) — Guarda un dato o preferencia',
       '  🥖 #borra (#olvida, #descarta) — Borra un recuerdo puntual',
       '  🥖 #recuerdos (#baul, #archivo) — Lista lo que tengo guardado',
@@ -135,11 +129,26 @@ const SECTIONS: MenuSection[] = [
     label: 'teto',
     aliases: ['teto', 'personalidad', 'sentimientos', 'lore', 'baguette', 'drama'],
     content: [
-      '🌀 *04 · TETO, LORE & BAGUETTE*',
+      '🌀 *03 · TETO, LORE & BAGUETTE*',
       '  🥖 #humor (#animo, #genio) — Mira o ajusta mi estado emocional',
       '  🥖 #afinidad (#cercania, #lazo) — Mide qué tanta confianza hay',
       '  🥖 #escena (#drama, #teatro) — Una escena dramática porque sí',
       '  🥖 #baguette (#pan, #horneado) — ¡Trae pan y compártelo!'
+    ].join('\n')
+  },
+  {
+    id: 'economia',
+    label: 'economia',
+    aliases: ['economia', 'economía', 'panaderia', 'panadería', 'cesta', 'boveda'],
+    content: [
+      '🌀 *04 · ECONOMÍA & PANADERÍA*',
+      '  🥖 #cesta (#migas, #alacena) — Revisa tu saldo en mano y caja fuerte',
+      '  🥖 #desayuno (#racion, #reparto) — Reclama tu ración diaria cada 24 h',
+      '  🥖 #hornear (#amasar, #encargo) — Trabaja en la panadería por baguettes',
+      '  🥖 #convida (#invita, #comparte) — Comparte baguettes con otro usuario',
+      '  🥖 #boveda (#caja, #guardar) — Mete baguettes en la caja fuerte',
+      '  🥖 #retirapan (#sacar, #retira) — Saca baguettes de la caja fuerte',
+      '  🥖 #vitrina (#podio, #panaderos) — Ranking de baguettes del chat'
     ].join('\n')
   },
   {
@@ -267,18 +276,67 @@ function formatSectionsList(prefix = '#'): string {
   ].join('\n')
 }
 
+async function ensurePtvVideo(): Promise<boolean> {
+  if (fs.existsSync(PTV_PATH)) {
+    const stat = await fs.promises.stat(PTV_PATH).catch(() => null)
+    if (stat && stat.size > 0) return true
+  }
+
+  if (ptvDownloadPromise) {
+    return ptvDownloadPromise
+  }
+
+  ptvDownloadPromise = (async () => {
+    try {
+      await fs.promises.mkdir(MEDIA_DIR, { recursive: true })
+      const tempPath = `${PTV_PATH}.part.mp4`
+
+      await execFileAsync(
+        'yt-dlp',
+        ['-S', '+size', '--no-playlist', '-o', tempPath, PTV_TIKTOK_URL],
+        { timeout: 120_000 }
+      )
+
+      const resolvedTemp = fs.existsSync(tempPath)
+        ? tempPath
+        : fs.existsSync(`${tempPath}.mp4`)
+          ? `${tempPath}.mp4`
+          : null
+
+      if (!resolvedTemp) return false
+
+      await fs.promises.rename(resolvedTemp, PTV_PATH)
+      const finalStat = await fs.promises.stat(PTV_PATH).catch(() => null)
+      return Boolean(finalStat && finalStat.size > 0)
+    } catch (err) {
+      console.error('[PTV] Error descargando con yt-dlp:', err)
+      return false
+    } finally {
+      ptvDownloadPromise = null
+    }
+  })()
+
+  return ptvDownloadPromise
+}
+
 async function sendOptionalPtv(
   sock: WASocket,
   chatId: string,
   msg?: proto.IWebMessageInfo
 ): Promise<void> {
-  if (!fs.existsSync(PTV_PATH)) return
-  const videoBuffer = await fs.promises.readFile(PTV_PATH)
-  await sock.sendMessage(
-    chatId,
-    { video: videoBuffer, ptv: true },
-    msg ? { quoted: msg as never } : undefined
-  )
+  const ready = await ensurePtvVideo()
+  if (!ready || !fs.existsSync(PTV_PATH)) return
+
+  try {
+    const videoBuffer = await fs.promises.readFile(PTV_PATH)
+    await sock.sendMessage(
+      chatId,
+      { video: videoBuffer, ptv: true },
+      msg ? { quoted: msg as never } : undefined
+    )
+  } catch (err) {
+    console.error('[PTV] Error enviando video nota:', err)
+  }
 }
 
 async function sendMenuPayload(
@@ -296,32 +354,36 @@ async function sendMenuPayload(
     return sock.sendMessage(chatId, { text: fullText, mentions }, quoteOpt)
   }
 
-  const imageBuffer = await fs.promises.readFile(imagePath)
-  if (fullText.length <= 950) {
-    return sock.sendMessage(
+  try {
+    const imageBuffer = await fs.promises.readFile(imagePath)
+    if (fullText.length <= 950) {
+      return sock.sendMessage(
+        chatId,
+        { image: imageBuffer, caption: fullText, mentions },
+        quoteOpt
+      )
+    }
+
+    await sock.sendMessage(
       chatId,
-      { image: imageBuffer, caption: fullText, mentions },
+      { image: imageBuffer, caption: shortCaption, mentions },
       quoteOpt
     )
+    return sock.sendMessage(chatId, { text: fullText, mentions }, quoteOpt)
+  } catch {
+    return sock.sendMessage(chatId, { text: fullText, mentions }, quoteOpt)
   }
-
-  await sock.sendMessage(
-    chatId,
-    { image: imageBuffer, caption: shortCaption, mentions },
-    quoteOpt
-  )
-  return sock.sendMessage(chatId, { text: fullText, mentions }, quoteOpt)
 }
 
 export const menuCommand: BotCommand = {
   name: 'repertorio',
-  aliases: ['cartel', 'indice'],
+  aliases: ['cartel', 'indice', 'menu'],
   category: 'Sistema, prefijo y control',
   description: 'Envía PTV (si existe), imagen de repertorio y el menú o sección de Kasane Teto.',
 
   async execute({ sock, chatId, senderId, msg, rawArgs, chatRecord, userRecord, store }: CommandContext) {
     const prefix = getChatPrefix(chatRecord)
-    const userTag = (senderId || '').split('@')[0]
+    const userTag = (senderId || '').split('@')[0] || 'usuario'
     const mood = chatRecord?.mood || 'tsundere_animada'
     const affection = userRecord?.affection ?? 10
     const query = (rawArgs || '').trim()
