@@ -13,6 +13,11 @@ const PTV_PATH = path.join(MEDIA_DIR, 'ptv_teto.mp4')
 const PTV_TIKTOK_URL =
   'https://www.tiktok.com/@xevilstrafe/video/7717329255251676417?is_from_webapp=1&sender_device=pc&web_id=7693692132779492882'
 
+const BIN_DIR = path.resolve(process.cwd(), 'bin')
+const YTDLP_BIN_PATH = path.join(BIN_DIR, 'yt-dlp')
+const YTDLP_RELEASE_URL =
+  'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp'
+
 const MENU_IMAGE_CANDIDATES = [
   path.join(MEDIA_DIR, 'images', 'teto_repertorio.png'),
   path.join(MEDIA_DIR, 'teto_repertorio.png')
@@ -276,6 +281,26 @@ function formatSectionsList(prefix = '#'): string {
   ].join('\n')
 }
 
+async function resolveYtdlpExecutable(): Promise<string | null> {
+  if (fs.existsSync(YTDLP_BIN_PATH)) {
+    await fs.promises.chmod(YTDLP_BIN_PATH, 0o755).catch(() => {})
+    return YTDLP_BIN_PATH
+  }
+
+  try {
+    await fs.promises.mkdir(BIN_DIR, { recursive: true })
+    const res = await fetch(YTDLP_RELEASE_URL, { redirect: 'follow' })
+    if (!res.ok) return null
+    const arrayBuf = await res.arrayBuffer()
+    await fs.promises.writeFile(YTDLP_BIN_PATH, Buffer.from(arrayBuf))
+    await fs.promises.chmod(YTDLP_BIN_PATH, 0o755)
+    return YTDLP_BIN_PATH
+  } catch (err) {
+    console.error('[PTV] No se pudo preparar yt-dlp:', err)
+    return null
+  }
+}
+
 async function ensurePtvVideo(): Promise<boolean> {
   if (fs.existsSync(PTV_PATH)) {
     const stat = await fs.promises.stat(PTV_PATH).catch(() => null)
@@ -288,11 +313,14 @@ async function ensurePtvVideo(): Promise<boolean> {
 
   ptvDownloadPromise = (async () => {
     try {
+      const ytdlpExecutable = await resolveYtdlpExecutable()
+      if (!ytdlpExecutable) return false
+
       await fs.promises.mkdir(MEDIA_DIR, { recursive: true })
       const tempPath = `${PTV_PATH}.part.mp4`
 
       await execFileAsync(
-        'yt-dlp',
+        ytdlpExecutable,
         ['-S', '+size', '--no-playlist', '-o', tempPath, PTV_TIKTOK_URL],
         { timeout: 120_000 }
       )
