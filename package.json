@@ -1,11 +1,11 @@
 {
   "name": "kasane-teto-bot",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Bot de WhatsApp de Kasane Teto en TypeScript con Baileys, Gemini y PostgreSQL/JSON externo",
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && mkdir -p bin && curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o bin/yt-dlp && chmod +x bin/yt-dlp",
     "start": "npm run build && node dist/index.js",
     "dev": "tsx watch index.ts",
     "typecheck": "tsc --noEmit"
