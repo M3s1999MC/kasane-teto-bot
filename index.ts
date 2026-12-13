@@ -28,6 +28,7 @@ import { cestaCommand } from './commands/economy/cesta.js'
 import { convidaCommand } from './commands/economy/convida.js'
 import { desayunoCommand } from './commands/economy/desayuno.js'
 import { hornearCommand } from './commands/economy/hornear.js'
+import { retirapanCommand } from './commands/economy/retirapan.js'
 import { vitrinaCommand } from './commands/economy/vitrina.js'
 import {
   getDbInfo,
@@ -63,7 +64,8 @@ const COMMANDS: BotCommand[] = [
   hornearCommand,
   convidaCommand,
   vitrinaCommand,
-  bovedaCommand
+  bovedaCommand,
+  retirapanCommand
 ]
 const WEB_PORT = Number(process.env.PAIRING_PORT || process.env.PORT || 3000)
 /** Si está definido, el panel de emparejamiento exige ?token=... */
