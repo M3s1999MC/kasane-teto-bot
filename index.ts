@@ -23,6 +23,7 @@ import { afinidadCommand } from './commands/lore/afinidad.js'
 import { baguetteCommand } from './commands/lore/baguette.js'
 import { escenaCommand } from './commands/lore/escena.js'
 import { humorCommand } from './commands/lore/humor.js'
+import { bovedaCommand } from './commands/economy/boveda.js'
 import { cestaCommand } from './commands/economy/cesta.js'
 import { convidaCommand } from './commands/economy/convida.js'
 import { desayunoCommand } from './commands/economy/desayuno.js'
@@ -61,7 +62,8 @@ const COMMANDS: BotCommand[] = [
   desayunoCommand,
   hornearCommand,
   convidaCommand,
-  vitrinaCommand
+  vitrinaCommand,
+  bovedaCommand
 ]
 const WEB_PORT = Number(process.env.PAIRING_PORT || process.env.PORT || 3000)
 /** Si está definido, el panel de emparejamiento exige ?token=... */
