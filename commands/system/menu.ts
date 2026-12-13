@@ -104,11 +104,26 @@ const SECTIONS: MenuSection[] = [
     ].join('\n')
   },
   {
+    id: 'economia',
+    label: 'economia',
+    aliases: ['economia', 'economía', 'panaderia', 'panadería', 'cesta', 'boveda'],
+    content: [
+      '🌀 *02 · ECONOMÍA & PANADERÍA*',
+      '  🥖 #cesta (#migas, #alacena) — Revisa tu saldo en mano y caja fuerte',
+      '  🥖 #desayuno (#racion, #reparto) — Reclama tu ración diaria cada 24 h',
+      '  🥖 #hornear (#amasar, #encargo) — Trabaja en la panadería por baguettes',
+      '  🥖 #convida (#invita, #comparte) — Comparte baguettes con otro usuario',
+      '  🥖 #boveda (#caja, #guardar) — Mete baguettes en la caja fuerte',
+      '  🥖 #retirapan (#sacar, #retira) — Saca baguettes de la caja fuerte',
+      '  🥖 #vitrina (#podio, #panaderos) — Ranking de baguettes del chat'
+    ].join('\n')
+  },
+  {
     id: 'memoria',
     label: 'memoria',
     aliases: ['memoria', 'recuerdos', 'contexto', 'anota', 'baul'],
     content: [
-      '🌀 *02 · MEMORIA & RECUERDOS*',
+      '🌀 *03 · MEMORIA & RECUERDOS*',
       '  🥖 #anota (#guarda, #graba) — Guarda un dato o preferencia',
       '  🥖 #borra (#olvida, #descarta) — Borra un recuerdo puntual',
       '  🥖 #recuerdos (#baul, #archivo) — Lista lo que tengo guardado',
@@ -120,7 +135,7 @@ const SECTIONS: MenuSection[] = [
     label: 'teto',
     aliases: ['teto', 'personalidad', 'sentimientos', 'lore', 'baguette', 'drama'],
     content: [
-      '🌀 *03 · TETO, LORE & BAGUETTE*',
+      '🌀 *04 · TETO, LORE & BAGUETTE*',
       '  🥖 #humor (#animo, #genio) — Mira o ajusta mi estado emocional',
       '  🥖 #afinidad (#cercania, #lazo) — Mide qué tanta confianza hay',
       '  🥖 #escena (#drama, #teatro) — Una escena dramática porque sí',
@@ -132,7 +147,7 @@ const SECTIONS: MenuSection[] = [
     label: 'stickers',
     aliases: ['stickers', 'sticker', 'estampa', 'cromo', 'visual'],
     content: [
-      '🌀 *04 · ESTAMPAS & VISUAL*',
+      '🌀 *05 · ESTAMPAS & VISUAL*',
       '  🥖 #estampa (#cromo, #fichaimg) — Imagen, GIF o clip a sticker',
       '  🥖 #vozestampa (#eco, #canto) — Sticker + nota de voz/audio',
       '  🥖 #desarma (#extrae, #aimg) — Saca la imagen de un sticker',
@@ -145,7 +160,7 @@ const SECTIONS: MenuSection[] = [
     label: 'juegos',
     aliases: ['juegos', 'juego', 'azar', 'suerte', 'dado', 'trivia'],
     content: [
-      '🌀 *05 · JUEGOS & SUERTE*',
+      '🌀 *06 · JUEGOS & SUERTE*',
       '  🥖 #lanzamiento (#dado, #tirada) — Dado o número aleatorio',
       '  🥖 #veredicto (#elige, #sorteo) — Elige entre opciones con /',
       '  🥖 #trivia (#pregunta, #quiz) — Ronda rápida de preguntas',
@@ -157,7 +172,7 @@ const SECTIONS: MenuSection[] = [
     label: 'grupo',
     aliases: ['grupo', 'relaciones', 'dinamicas', 'social', 'quimica'],
     content: [
-      '🌀 *06 · GRUPO & CHISPAS*',
+      '🌀 *07 · GRUPO & CHISPAS*',
       '  🥖 #quimica (#chispas, #afinidades) — Mide química o dinámica',
       '  🥖 #encuesta (#votacion, #sondeo) — Votación rápida en el chat',
       '  🥖 #ranking (#top, #podio) — Top de actividad o puntos',
@@ -169,7 +184,7 @@ const SECTIONS: MenuSection[] = [
     label: 'utilidades',
     aliases: ['utilidades', 'util', 'texto', 'creatividad', 'herramientas'],
     content: [
-      '🌀 *07 · TEXTO & INGENIO*',
+      '🌀 *08 · TEXTO & INGENIO*',
       '  🥖 #pista (#dato, #curiosidad) — Un dato curioso sin rodeos',
       '  🥖 #definicion (#significado, #glosario) — Explica con estilo Teto',
       '  🥖 #traduce (#versiona, #idioma_texto) — Traduce o adapta texto',
@@ -181,7 +196,7 @@ const SECTIONS: MenuSection[] = [
     label: 'musica',
     aliases: ['musica', 'música', 'ritmo', 'vocal', 'anime', 'indie', 'lore_teto'],
     content: [
-      '🌀 *08 · RITMO, VOCAL & LORE*',
+      '🌀 *09 · RITMO, VOCAL & LORE*',
       '  🥖 #cancion (#tema, #pista_mus) — Sugiere canción según el ánimo',
       '  🥖 #letra_vibra (#estrofa, #verso_teto) — Estrofa o idea con ritmo',
       '  🥖 #lore_check (#dato_teto, #trivia_teto) — Dato o trivia de Teto',
@@ -193,7 +208,7 @@ const SECTIONS: MenuSection[] = [
     label: 'admin',
     aliases: ['admin', 'administracion', 'administración', 'seguridad', 'mantenimiento'],
     content: [
-      '🌀 *9 · CONTROL & MANTENIMIENTO*',
+      '🌀 *10 · CONTROL & MANTENIMIENTO*',
       '  🥖 #admin_check (#permisos, #rol_chat) — Revisa permisos del chat',
       '  🥖 #antispam (#freno, #moderacion) — Control básico anti-flood',
       '  🥖 #diagnostico (#salud, #check_bot) — Estado de memoria y red',
