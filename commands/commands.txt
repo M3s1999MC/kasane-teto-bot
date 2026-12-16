@@ -1,0 +1,607 @@
+🌀 BLOQUE 01 · PANADERÍA, TRIGO Y BAGUETTES (001–040)
+🥖 #horno_caliente (#brasa_pan, #calor_masa) — Revisa la temperatura del horno
+
+🥖 #corteza_crujiente (#costra_dorada, #tostado_borde) — Mide qué tan crujiente salió la barra
+
+🥖 #miga_tierna (#centro_blando, #corazon_pan) — Revisa la suavidad interior del pan
+
+🥖 #harina_fina (#polvo_trigo, #saco_blanco) — Consulta el inventario de harina
+
+🥖 #levadura_viva (#fermento_act, #burbuja_masa) — Activa el fermento rápido de la masa
+
+🥖 #masa_madre (#cultivo_antiguo, #cepa_panadera) — Cuida tu masa madre veterana
+
+🥖 #greña_perfecta (#corte_espiga, #rasgo_barra) — Evalúa el corte superior de la baguette
+
+🥖 #vapor_horno (#niebla_coccion, #humedad_boveda) — Inyecta vapor para inflar mejor
+
+🥖 #pala_panadera (#tabla_horno, #remo_masa) — Mete y saca panes con pala
+
+🥖 #canasta_caliente (#cesto_mimbre, #pan_recien) — Guarda barras recién salidas del horno
+
+🥖 #rebanada_teto (#tajada_pan, #rodaja_barra) — Corta una rebanada rápida
+
+🥖 #tostadora_loca (#dorador_expr, #chispa_tostada) — Tuesta pan al límite del chamuscado
+
+🥖 #mantequilla_fresca (#crema_untable, #bloque_lacteo) — Acompaña el pan con mantequilla
+
+🥖 #mermelada_baya (#dulce_frutal, #tarro_fresa) — Unta mermelada de frutos rojos
+
+🥖 #queso_fundido (#laminado_queso, #gratin_pan) — Derrite queso sobre la masa tibia
+
+🥖 #ajo_tostado (#pan_ajito, #condimento_diente) — Prepara pan de ajo aromático
+
+🥖 #centeno_oscuro (#grano_negro, #hogaza_densa) — Hornea pan de centeno rústico
+
+🥖 #integral_semilla (#fibra_grano, #pipa_lino) — Prepara barra multigrano con semillas
+
+🥖 #brioche_suave (#bollo_manteca, #dulce_tierno) — Hornea brioche esponjoso
+
+🥖 #croissant_hoja (#media_luna, #hojaldre_fino) — Arma hojaldre laminado en capas
+
+🥖 #chapata_rustica (#pan_alveolos, #barra_ancha) — Hornea chapata con grandes burbujas
+
+🥖 #focaccia_romero (#aceite_hierba, #hogaza_sal) — Prepara focaccia con aceite y romero
+
+🥖 #pretzel_nudo (#lazo_salado, #rosca_horno) — Hornea pretzels trenzados
+
+🥖 #bolillo_crujiente (#pan_diario, #pieza_rapida) — Saca una tanda de pan cotidiano
+
+🥖 #migajon_lluvia (#polvo_migas, #restos_mesa) — Barre las migas que quedaron en la mesa
+
+🥖 #pedido_madrugada (#encargo_alba, #turno_temprano) — Programa un pedido para el amanecer
+
+🥖 #vitrinapan_dia (#mostrador_hoy, #escaparate_pan) — Muestra los panes destacados del día
+
+🥖 #oferta_cierre (#ultima_tanda, #remate_horno) — Aplica descuento al final del turno
+
+🥖 #sello_calidad (#marca_teto, #timbre_barra) — Sella la barra aprobada por Teto
+
+🥖 #quemado_alerta (#humo_tostador, #carbon_acc) — ¡Se pasó de tueste el pan!
+
+🥖 #enfriamiento_rejilla (#reposo_fresco, #aire_barra) — Deja enfriar los panes en rejilla
+
+🥖 #bolsa_kraft (#papel_pan, #empaque_funda) — Empaca la orden en bolsa de papel
+
+🥖 #cinta_panadera (#lazo_caja, #cierre_orden) — Amarre decorativo para el pedido
+
+🥖 #propina_migas (#extra_hornero, #agradecimiento_pan) — Deja una propina extra al panadero
+
+🥖 #reparto_express (#envio_caliente, #entrega_rapida) — Despacha una baguette a domicilio
+
+🥖 #almacen_sacos (#bodega_harina, #estante_grano) — Revisa cuántos sacos quedan
+
+🥖 #molino_trigo (#piedra_molienda, #grano_molido) — Muele grano fresco para la cocina
+
+🥖 #receta_secreta (#formula_teto, #libro_masa) — Consulta una fórmula especial de pan
+
+🥖 #cata_pan (#prueba_migas, #degusta_barra) — Califica sabor, aroma y textura
+
+🥖 #fiesta_baguettes (#banquete_pan, #festival_masa) — Organiza una comilona de baguettes en el chat
+
+🌀 BLOQUE 02 · TWIN DRILLS, LORE Y ACTITUD TSUNDERE (041–080)
+🥖 #taladro_prohibido (#risa_malvada, #alerta_taladro) — Activa el modo defensivo cuando alguien menciona taladros
+
+🥖 #rulos_gemelos (#tirabuzones_par, #rizos_teto) — Revisa el peinado icónico de Teto
+
+🥖 #cinta_roja (#lazo_cabeza, #adorno_teto) — Ajusta el lazo característico
+
+🥖 #bota_alta (#calzado_teto, #paso_firme) — Marca el paso con actitud
+
+🥖 #mirada_de_lado (#reojos_teto, #duda_tsundere) — Lanza una mirada desconfiada pero divertida
+
+🥖 #no_es_que_quiera (#excusa_teto, #orgullo_tsundere) — Responde con excusa tsundere clásica
+
+🥖 #humo_por_orejas (#enojo_teto, #rabia_comica) — Sube el nivel de berrinche cómico
+
+🥖 #puchero_real (#morritos_teto, #gesto_pique) — Haz un puchero dramático
+
+🥖 #burla_amistosa (#pique_sano, #cargada_teto) — Lanza una broma ligera al chat
+
+🥖 #orgullo_diva (#pose_estrella, #altaneria_teto) — Activa pose de diva exigente
+
+🥖 #archivo_2008 (#broma_abril, #origen_teto) — Recuerda el origen de la broma de 2008
+
+🥖 #cumple_31 (#edad_teto, #cronologia_teto) — Muestra datos de edad y lore
+
+🥖 #quimera_vocal (#voz_sintetica, #timbre_quimera) — Habla sobre su naturaleza vocal
+
+🥖 #duelo_divas (#cara_a_cara, #choque_escenario) — Simula un choque teatral de voces
+
+🥖 #capricho_tarde (#antojo_hora, #pedido_teto) — Pide un capricho fuera de hora
+
+🥖 #reglas_de_la_casa (#normas_teto, #codigo_chat) — Muestra las reglas de convivencia con Teto
+
+🥖 #sello_tsundere (#aprobado_hmph, #visto_bueno_teto) — Aprueba algo de mala gana pero con cariño
+
+🥖 #suspiro_largo (#resoplido_teto, #paciencia_hilo) — Suspira con dramatismo teatral
+
+🥖 #reproche_suave (#regaño_ligero, #tirón_oreja) — Regaña en broma por portarse mal
+
+🥖 #tregua_baguette (#paz_pan, #acuerdo_masa) — Firma una tregua ofreciendo pan
+
+🥖 #modo_seria (#cara_seria, #pausa_bromas) — Cambia a tono directo sin rodeos
+
+🥖 #modo_caos (#alboroto_teto, #desorden_fino) — Sube el caos controlado del chat
+
+🥖 #chisme_teto (#rumor_pasillo, #cuento_rapido) — Suelta un chisme inocente del grupo
+
+🥖 #veredicto_hmph (#fallo_teto, #sentencia_diva) — Emite un juicio rápido con estilo
+
+🥖 #falsa_indiferencia (#me_da_igual, #disimulo_teto) — Finge que no le importa pero sí
+
+🥖 #saludo_rudo (#hola_hmph, #bienvenida_ruda) — Saluda con toque rudo y amigable
+
+🥖 #despedida_diva (#adios_teto, #salida_escena) — Despídete con cierre dramático
+
+🥖 #aplauso_forzado (#palmas_teto, #ovacion_seca) — Aplaude con sarcasmo amable
+
+🥖 #guiño_oculto (#pista_guiño, #complicidad_teto) — Deja un guiño cómplice en el chat
+
+🥖 #broma_inocente (#chiste_teto, #ocurrencia_rapida) — Cuenta una broma corta
+
+🥖 #confesion_pan (#verdad_baguette, #secreto_masa) — Confiesa un secreto sobre el pan
+
+🥖 #defensa_perimetro (#guardia_teto, #escudo_chat) — Protege el chat de bromas pesadas
+
+🥖 #medidor_paciencia (#barra_paciencia, #aguante_teto) — Muestra cuánta paciencia queda hoy
+
+🥖 #desafio_teto (#reto_directo, #cara_reto) — Lanza un desafío rápido al grupo
+
+🥖 #elogio_a_regañadientes (#cumplido_teto, #halago_tsundere) — Da un cumplido disfrazado de queja
+
+🥖 #caza_mentiras (#detector_cuento, #lupa_teto) — Revisa si alguien está exagerando
+
+🥖 #pase_vip_teto (#acceso_especial, #sello_oro_teto) — Otorga un pase simbólico especial
+
+🥖 #diario_teto (#bitacora_diva, #notas_dia) — Resume el humor del día
+
+🥖 #eco_tsundere (#respuesta_eco, #rebote_teto) — Repite una frase con tono tsundere
+
+🥖 #cierre_telon (#fin_acto, #bajada_cortina) — Cierra una escena con broche de oro
+
+🌀 BLOQUE 03 · MÚSICA, RITMO Y VOCAL (081–120)
+🥖 #compas_4_4 (#metro_ritmo, #pulso_compas) — Marca un compás rítmico base
+
+🥖 #tempo_bpm (#velocidad_tema, #pulso_minuto) — Ajusta o sugiere un BPM para una idea
+
+🥖 #afinacion_fina (#tono_limpio, #nota_exacta) — Revisa el tono o afinación sugerida
+
+🥖 #coro_twin (#voces_par, #armonia_doble) — Genera idea de armonía vocal doble
+
+🥖 #estribillo_gancho (#hook_tema, #parte_pegadiza) — Propone un estribillo pegadizo
+
+🥖 #verso_rapido (#linea_ritmica, #barra_verso) — Escribe una línea rítmica corta
+
+🥖 #puente_musical (#transicion_tema, #cambio_bloque) — Sugiere transición entre estrofa y coro
+
+🥖 #drop_suave (#caida_ritmo, #golpe_base) — Marca una caída rítmica limpia
+
+🥖 #acorde_brillante (#armonia_clara, #sonido_limpio) — Sugiere ambiente armónico luminoso
+
+🥖 #acorde_oscuro (#armonia_grave, #clima_sombrio) — Sugiere ambiente armónico sombrío
+
+🥖 #mezcla_casera (#balance_pistas, #equilibrio_audio) — Ajusta ideas de mezcla y volumen
+
+🥖 #eco_camara (#reverberacion, #espacio_voz) — Simula eco de sala o estudio
+
+🥖 #filtro_telefono (#voz_radio, #efecto_linea) — Aplica estilo de voz tipo radio/teléfono
+
+🥖 #ritmo_lofi (#calma_tarde, #pulso_tranquilo) — Propone vibra relajada para estudiar/crear
+
+🥖 #ritmo_upbeat (#energia_alta, #pulso_arriba) — Propone vibra enérgica y movida
+
+🥖 #lista_calor (#playlist_subidon, #temas_arriba) — Sugiere temas de alta energía
+
+🥖 #lista_calma (#playlist_relax, #temas_suaves) — Sugiere temas tranquilos para descansar
+
+🥖 #gancho_intro (#arranque_tema, #primeros_seg) — Crea apertura llamativa para un tema
+
+🥖 #cierre_fade (#salida_suave, #final_tema) — Sugiere cierre gradual para una pista
+
+🥖 #reto_rimas (#juego_rimas, #duelo_versos) — Propone rimas sobre una palabra
+
+🥖 #onomatopeya_ritmo (#beat_boca, #percu_texto) — Genera patrón rítmico con texto
+
+🥖 #estilo_pop (#vibra_pop, #sonido_brillo) — Adapta una idea a estilo pop
+
+🥖 #estilo_rock (#vibra_rock, #guitarra_fuerza) — Adapta una idea a estilo rock
+
+🥖 #estilo_electronica (#vibra_synth, #pulso_digital) — Adapta una idea a estilo electrónico
+
+🥖 #estilo_acustico (#vibra_cuerda, #sonido_intimo) — Adapta una idea a estilo acústico
+
+🥖 #fandub_linea (#guion_doblaje, #linea_actuacion) — Genera línea corta para práctica de voz
+
+🥖 #tono_dramatico (#voz_drama, #interpretacion_alta) — Ajusta frase con intensidad dramática
+
+🥖 #tono_comico (#voz_chiste, #interpretacion_risa) — Ajusta frase con tono cómico
+
+🥖 #calentamiento_voz (#vocalizacion, #prep_garganta) — Da ejercicios breves de vocalización
+
+🥖 #diccion_clara (#pronunciacion, #trabalenguas_voz) — Propone frase para practicar dicción
+
+🥖 #pista_escena (#ambientacion_son, #clima_escena) — Sugiere atmósfera sonora para una escena
+
+🥖 #tema_personaje (#leitmotiv_pj, #vibra_personaje) — Define vibra musical para un personaje
+
+🥖 #eslogan_pegajoso (#frase_marca, #gancho_corto) — Crea un eslogan corto y memorable
+
+🥖 #remix_idea (#version_nueva, #giro_tema) — Propone un giro distinto a una idea
+
+🥖 #medidor_energia (#nivel_hype, #termometro_ritmo) — Mide el ánimo musical del momento
+
+🥖 #pausa_silencio (#respiro_audio, #calma_pista) — Marca un momento de pausa limpia
+
+🥖 #dueto_imaginario (#cruce_voces, #intercambio_verso) — Arma un cruce breve entre dos voces
+
+🥖 #final_epico (#cierre_grande, #remate_potente) — Propone un remate fuerte para cerrar
+
+🥖 #nota_estudio (#apunte_audio, #recordatorio_mezcla) — Guarda una nota rápida de producción
+
+🥖 #ensayo_general (#prueba_final, #chequeo_escena) — Revisa una idea completa antes de publicar
+
+🌀 BLOQUE 04 · ECONOMÍA, COMERCIO Y TESORERÍA (121–160)
+🥖 #saldo_actual (#cuenta_mano, #balance_hoy) — Muestra el saldo disponible al instante
+
+🥖 #boveda_estado (#resumen_caja, #fondo_seguro) — Revisa el estado de la caja fuerte
+
+🥖 #interes_pan (#rendimiento_mig, #bono_ahorro) — Calcula un bono simbólico de ahorro
+
+🥖 #transferencia_rapida (#envio_baguettes, #pase_saldo) — Envía baguettes de forma directa
+
+🥖 #solicita_pan (#pide_migas, #mano_abierta) — Pide baguettes prestadas en broma
+
+🥖 #sorteo_cesta (#rifa_pan, #premio_baguette) — Organiza un sorteo de baguettes
+
+🥖 #apuesta_amistosa (#reto_baguettes, #juego_apuesta) — Abre una apuesta amistosa con puntos
+
+🥖 #impuesto_travesura (#multa_broma, #cobro_caos) — Cobra una multa simbólica por travesura
+
+🥖 #subsidio_aprendiz (#ayuda_novato, #apoyo_inicio) — Da un empujón inicial a quien empieza
+
+🥖 #bolsa_comun (#fondo_grupo, #bote_chat) — Revisa el bote común del grupo
+
+🥖 #aporte_bote (#suma_grupo, #pone_pan) — Aporta baguettes al bote grupal
+
+🥖 #reparto_justo (#divide_pan, #parte_igual) — Reparte una cantidad en partes iguales
+
+🥖 #cambio_moneda (#convierte_pan, #tasa_migas) — Convierte puntos o unidades de prueba
+
+🥖 #historial_movs (#registro_pan, #libro_saldo) — Revisa movimientos recientes del usuario
+
+🥖 #meta_ahorro (#objetivo_caja, #meta_baguettes) — Define una meta de ahorro personal
+
+🥖 #progreso_meta (#avance_ahorro, #porcentaje_meta) — Revisa qué tanto falta para tu meta
+
+🥖 #vale_desayuno (#cupon_pan, #pase_mañana) — Genera un vale simbólico de desayuno
+
+🥖 #mercado_pan (#puesto_trueque, #feria_baguettes) — Abre intercambio de artículos simbólicos
+
+🥖 #tasacion_objeto (#valor_pieza, #precio_estimado) — Estima un valor divertido para un objeto
+
+🥖 #recibo_pan (#ticket_orden, #comprobante_bag) — Muestra un ticket resumen de operación
+
+🥖 #bono_racha (#premio_constancia, #racha_diaria) — Recompensa constancia en el chat
+
+🥖  #cofre_sorpresa (#caja_misterio, #botin_pan) — Abre un cofre con recompensa aleatoria
+
+🥖 #prestamo_corto (#adelanto_pan, #fiado_chat) — Registra un préstamo amistoso
+
+🥖 #pago_deuda (#salda_pan, #devuelve_migas) — Marca un préstamo como saldado
+
+🥖 #auditoria_cesta (#revision_saldo, #chequeo_cuenta) — Verifica el balance del usuario
+
+🥖 #llave_boveda (#seguro_caja, #candado_pan) — Revisa el estado de seguridad de tu bóveda
+
+🥖 #comision_cero (#sin_recargo, #envio_limpio) — Aplica transferencia sin recargo extra
+
+🥖 #premio_evento (#galardon_pan, #trofeo_chat) — Entrega un premio especial de evento
+
+🥖 #bolsillo_secreto (#guardado_extra, #reserva_oculta) — Revisa una reserva secundaria simbólica
+
+🥖 #cierre_caja_dia (#balance_cierre, #corte_diario) — Resume la actividad económica del día
+
+🥖 #cheque_regalo (#tarjeta_pan, #obsequio_bag) — Prepara un regalo de baguettes para otro
+
+🥖 #subasta_rapida (#puja_pan, #remate_chat) — Inicia una puja amistosa en el grupo
+
+🥖 #top_ahorradores (#ranking_boveda, #podio_caja) — Muestra quién guarda más en bóveda
+
+🥖 #top_generosos (#ranking_convites, #podio_comparte) — Muestra quién comparte más baguettes
+
+🥖 #rescate_migas (#salvavidas_pan, #ayuda_cero) — Da una ayuda mínima si quedaste en cero
+
+🥖 #cambio_turno_pan (#relevo_horno, #pasa_pala) — Cambia el turno de panadero del día
+
+🥖 #sello_mecenas (#apoyo_grupo, #colaborador_pan) — Reconoce aportes destacados
+
+🥖 #cupon_suerte (#boleto_pan, #carta_suerte) — Saca un cupón de suerte diaria
+
+🥖 #estado_economico (#pulso_mercado, #resumen_pan) — Panorama rápido de la economía del chat
+
+🥖 #reinicio_saldo_test (#reset_prueba, #limpia_demo) — Reinicia datos de prueba si aplica
+
+🌀 BLOQUE 05 · JUEGOS, AZAR Y RETOS (161–200)
+🥖 #moneda_aire (#cara_o_cruz, #lanza_moneda) — Lanza una moneda al aire
+
+🥖 #dado_d20 (#tirada_d20, #rol_veinte) — Lanza un dado de 20 caras
+
+🥖 #dado_d6 (#tirada_d6, #cubo_seis) — Lanza un dado clásico de 6 caras
+
+🥖 #ruleta_azar (#gira_ruleta, #suerte_giro) — Gira una ruleta de suerte
+
+🥖 #carta_misteriosa (#roba_carta, #mazo_suerte) — Saca una carta del mazo
+
+🥖 #adivina_numero (#reto_numero, #numero_oculto) — Inicia un juego de adivinar número
+
+🥖 #pista_numero (#mas_o_menos, #ayuda_numero) — Da pista para adivinar el número
+
+🥖 #ahorcado_letras (#juego_palabra, #letra_oculta) — Comienza una partida de palabras ocultas
+
+🥖 #arriesga_letra (#prueba_letra, #lanza_letra) — Prueba una letra en el juego activo
+
+🥖 #duelo_rapido (#reto_veloz, #cara_duelo) — Reto rápido entre dos miembros
+
+🥖 #mision_express (#encargo_rapido, #tarea_juego) — Asigna un reto corto y divertido
+
+🥖 #completar_mision (#mision_lista, #entrega_reto) — Marca un reto como completado
+
+🥖 #nivel_jugador (#rango_juego, #ficha_jugador) — Muestra nivel y puntos de juego
+
+🥖 #tabla_partidas (#marcador_chat, #puntaje_juegos) — Muestra el marcador de juegos del chat
+
+🥖 #enigma_teto (#acertijo_diva, #reto_mente) — Lanza un acertijo corto
+
+🥖 #responder_enigma (#solucion_reto, #lanza_respuesta) — Envía tu respuesta al acertijo
+
+🥖 #suerte_del_dia (#fortuna_hoy, #tirada_diaria) — Revisa tu suerte del día en broma
+
+🥖 #caos_aleatorio (#evento_azar, #sorpresa_chat) — Dispara un evento aleatorio inocente
+
+🥖 #batalla_dados (#choque_dados, #duelo_tirada) — Compara tiradas de dados entre dos
+
+🥖 #veredicto_grupo (#juicio_chat, #voto_rapido) — Abre una votación corta con opciones
+
+🥖 #cierre_encuesta (#fin_votacion, #resultado_sondeo) — Cierra la encuesta y muestra resultados
+
+🥖 #pregunta_relampago (#flash_quiz, #reto_flash) — Lanza una pregunta rápida de respuesta corta
+
+🥖 #puntuacion_quiz (#marcador_quiz, #puntos_trivia) — Consulta los puntos acumulados en trivia
+
+🥖 #modo_supervivencia (#reto_racha, #sin_fallos) — Reto de racha sin equivocarse
+
+🥖 #comodín_teto (#ayuda_extra, #pase_comodín) — Usa un comodín simbólico en un juego
+
+🥖 #reinicia_partida (#nueva_ronda, #reset_juego) — Reinicia la ronda actual de juego
+
+🥖 #top_estrategas (#ranking_juegos, #podio_retos) — Muestra los mejores puntajes en retos
+
+🥖 #medalla_suerte (#insignia_azar, #logro_suerte) — Otorga una insignia simbólica de suerte
+
+🥖 #desempate_teto (#muerte_subita, #define_empate) — Resuelve un empate al azar
+
+🥖 #resumen_torneo (#estado_copa, #tabla_torneo) — Muestra el avance de un torneo amistoso
+
+🥖 #invita_reto (#reta_usuario, #llama_duelo) — Invita a otro usuario a un reto
+
+🥖 #acepta_reto (#entro_duelo, #acepta_partida) — Acepta una invitación de reto
+
+🥖 #rechaza_reto (#paso_duelo, #declina_reto) — Rechaza un reto con estilo
+
+🥖 #crono_reto (#tiempo_ronda, #reloj_juego) — Revisa el tiempo restante de una ronda
+
+🥖 #pista_trivia (#ayuda_pregunta, #dato_pista) — Pide una pista en una pregunta
+
+🥖 #salto_pregunta (#pasa_pregunta, #siguiente_quiz) — Salta a la siguiente pregunta si aplica
+
+🥖 #archivo_retos (#historial_juegos, #retos_pasados) — Consulta retos anteriores
+
+🥖 #modo_espectador (#mira_ronda, #desde_grada) — Observa una ronda sin participar
+
+🥖 #victoria_limpia (#ganador_ronda, #cierre_victoria) — Celebra el cierre de una partida
+
+🥖 #fin_ronda_chat (#cierra_juego, #pausa_juegos) — Finaliza la actividad lúdica activa
+
+🌀 BLOQUE 06 · VISUAL, ESTAMPAS, FORMATO Y TEXTO (201–240)
+🥖 #marco_bonito (#borde_texto, #caja_frase) — Enmarca un texto con estilo decorativo
+
+🥖 #mayus_grito (#todo_alto, #voz_alta_txt) — Convierte un texto corto a mayúsculas
+
+🥖 #minus_susurro (#todo_bajo, #voz_baja_txt) — Convierte un texto a minúsculas suaves
+
+🥖 #estilo_retro (#letra_vieja, #vibra_retro) — Aplica formato retro a un texto
+
+🥖 #estilo_elegante (#texto_fino, #formato_limpio) — Da formato limpio y ordenado a una nota
+
+🥖 #contador_letras (#mide_texto, #largo_frase) — Cuenta caracteres y palabras de un texto
+
+🥖 #invierte_texto (#texto_alreves, #espejo_letras) — Invierte el orden de un texto corto
+
+🥖 #separa_silabas (#corta_palabras, #ritmo_letras) — Separa palabras de forma visual
+
+🥖 #resumen_rapido (#sintesis_txt, #en_pocas) — Resume un texto largo en puntos clave
+
+🥖 #titular_noticia (#encabezado_nota, #titulo_flash) — Convierte una idea en titular llamativo
+
+🥖 #cita_destacada (#extracto_frase, #bloque_cita) — Resalta una frase como cita
+
+🥖 #lista_limpia (#viñetas_orden, #puntos_claro) — Ordena ideas en lista clara
+
+🥖 #tabla_rapida (#cuadro_datos, #comparativa_txt) — Organiza datos simples en tabla
+
+🥖 #corrige_estilo (#pulido_frase, #mejora_redac) — Pule la redacción manteniendo el sentido
+
+🥖 #acorta_frase (#hazlo_corto, #corte_texto) — Hace más breve un mensaje largo
+
+🥖 #amplia_idea (#desarrolla_txt, #expande_idea) — Desarrolla un poco más una idea corta
+
+🥖 #cambia_tono_formal (#modo_formal, #habla_formal) — Reescribe en tono formal
+
+🥖 #cambia_tono_casual (#modo_colega, #habla_cercana) — Reescribe en tono casual y cercano
+
+🥖 #cambia_tono_epico (#modo_epico, #habla_grande) — Reescribe con aire épico
+
+🥖 #glosario_corto (#diccionario_exp, #terminos_clave) — Explica términos breves de un tema
+
+🥖 #ejemplo_practico (#caso_uso, #muestra_clara) — Da un ejemplo práctico de un concepto
+
+🥖 #pros_y_contras (#a_favor_contra, #balanza_idea) — Lista puntos a favor y en contra
+
+🥖 #pasos_simples (#guia_corta, #paso_a_paso) — Divide una tarea en pasos básicos
+
+🥖 #idea_lluvia (#tormenta_ideas, #varias_ideas) — Genera varias ideas rápidas sobre un tema
+
+🥖 #gancho_video (#inicio_clip, #apertura_short) — Propone ganchos iniciales para un video
+
+🥖 #cierre_video (#final_clip, #despedida_short) — Propone cierres para un video corto
+
+🥖 #guion_breve (#escena_corta, #boceto_guion) — Boceta una escena corta con diálogos
+
+🥖 #descripcion_visual (#plano_escena, #detalle_visual) — Describe un plano o composición visual
+
+🥖 #paleta_colores (#tonos_idea, #gama_visual) — Sugiere combinaciones de colores para un proyecto
+
+🥖 #nombre_proyecto (#titulos_idea, #busca_nombre) — Propone nombres originales para un proyecto
+
+🥖 #lema_grupo (#frase_equipo, #sello_comunidad) — Crea un lema para un equipo o grupo
+
+🥖 #saludo_cumple (#feliz_cumple, #saludo_aniv) — Redacta un saludo festivo de cumpleaños
+
+🥖 #aviso_evento (#anuncio_chat, #convocatoria_txt) — Redacta un anuncio claro para el grupo
+
+🥖 #reglas_resumen (#normas_cortas, #puntos_regla) — Resume reglas en frases directas
+
+🥖 #comparar_dos (#frente_a_frente, #dos_opciones) — Compara dos opciones de forma equilibrada
+
+🥖 #priorizar_lista (#orden_urgencia, #que_va_primero) — Ordena tareas según prioridad
+
+🥖 #checklist_rapido (#lista_revision, #pasos_control) — Crea una lista de verificación rápida
+
+🥖 #pregunta_guia (#buena_pregunta, #indaga_tema) — Formula preguntas clave para investigar
+
+🥖 #conclusión_rapida (#cierre_idea, #remate_resumen) — Redacta una conclusión breve
+
+🥖 #limpiar_formato (#texto_plano, #sin_adornos) — Deja un texto sin adornos ni marcas
+
+🌀 BLOQUE 07 · MEMORIA, PERFILES Y DINÁMICA DEL CHAT (241–270)
+🥖 #ficha_perfil (#mi_ficha, #datos_usuario) — Muestra tu ficha básica en el chat
+
+🥖 #actualiza_apodo (#cambia_apodo, #nuevo_nombre_chat) — Actualiza tu apodo dentro del bot
+
+🥖 #bio_corta (#mi_bio, #presentacion_perfil) — Guarda o muestra una frase corta de perfil
+
+🥖 #gusto_favorito (#mi_favorito, #preferencia_top) — Guarda una preferencia favorita puntual
+
+🥖 #recordatorio_rapido (#avisa_luego, #nota_pendiente) — Anota un recordatorio simple
+
+🥖 #ver_pendientes (#mis_pendientes, #lista_notas) — Lista tus notas o recordatorios guardados
+
+🥖 #borrar_pendiente (#quita_pendiente, #limpia_nota) — Elimina una nota puntual
+
+🥖 #buscar_recuerdo (#encuentra_dato, #filtra_memoria) — Busca un dato guardado por palabra clave
+
+🥖 #estadistica_perfil (#mis_numeros, #metricas_usuario) — Muestra actividad y métricas del perfil
+
+🥖 #compatibilidad_chat (#sincronia_grupo, #ritmo_juntos) — Mide afinidad lúdica entre dos miembros
+
+🥖 #duo_dinamico (#pareja_reto, #equipo_dos) — Forma un dúo aleatorio para un reto
+
+🥖 #equipo_azar (#arma_equipos, #divide_grupo) — Divide participantes en equipos
+
+🥖 #elegir_anfitrion (#quien_dirige, #turno_lider) — Elige al azar quién guía una dinámica
+
+🥖 #saludo_nuevo (#hola_reciente, #recibe_miembro) — Da bienvenida amable a alguien nuevo
+
+🥖 #despedida_miembro (#hasta_pronto_chat, #adios_grupo) — Despide a alguien que se ausenta
+
+🥖 #resumen_actividad (#pulso_grupo, #movimiento_chat) — Resume el ritmo de actividad del chat
+
+🥖 #hora_pico (#momento_activo, #pico_chat) — Muestra cuándo suele moverse más el grupo
+
+🥖 #insignia_perfil (#medalla_usuario, #sello_perfil) — Revisa insignias simbólicas del perfil
+
+🥖 #limpiar_perfil_demo (#reset_ficha, #borra_ficha_test) — Limpia datos de prueba del perfil
+
+🥖 #exportar_perfil (#copia_ficha, #respalda_perfil) — Muestra un resumen exportable del perfil
+
+🥖 #estado_memoria (#uso_memoria, #espacio_recuerdos) — Revisa el estado general de la memoria
+
+🥖 #purga_antiguos (#limpia_viejos, #depura_hilo) — Limpia registros antiguos innecesarios
+
+🥖 #fijar_dato_clave (#ancla_recuerdo, #dato_fijo) — Marca un dato importante como fijo
+
+🥖 #desfijar_dato (#suelta_ancla, #libera_dato) — Quita la marca fija de un recuerdo
+
+🥖 #chequeo_contexto (#ver_contexto, #hilo_actual) — Revisa el contexto activo de la conversación
+
+🥖 #reinicio_contexto (#nuevo_hilo, #limpia_contexto) — Reinicia el contexto reciente del chat
+
+🥖 #muro_menciones (#quien_mas_habla, #eco_chat) — Muestra participantes más activos
+
+🥖 #frase_del_dia (#cita_diaria, #pensamiento_hoy) — Muestra una frase corta del día
+
+🥖 #consejo_rapido (#tip_corto, #sugerencia_ya) — Da un consejo breve y directo
+
+🥖 #cierre_sesion_chat (#pausa_activa, #fin_turno_bot) — Cierra una sesión de interacción del chat
+
+🌀 BLOQUE 08 · SISTEMA, DIAGNÓSTICO Y HERRAMIENTAS (271–300)
+🥖 #ping_rapido (#ms_bot, #respuesta_veloz) — Mide latencia de respuesta del bot
+
+🥖 #version_actual (#build_bot, #info_version) — Muestra la versión activa de la unidad
+
+🥖 #tiempo_activo (#uptime_bot, #horas_encendida) — Indica cuánto lleva activa la instancia
+
+🥖 #uso_recursos (#carga_bot, #consumo_sistema) — Muestra un reporte básico de recursos
+
+🥖 #estado_red (#conexion_bot, #enlace_red) — Verifica el estado de conexión
+
+🥖 #estado_bd (#conexion_datos, #enlace_base) — Revisa el estado del almacén de datos
+
+🥖 #cola_mensajes (#fila_eventos, #flujo_bot) — Consulta el estado de la cola de eventos
+
+🥖 #errores_recientes (#fallos_bot, #log_errores) — Lista avisos o fallos recientes
+
+🥖 #limpiar_errores (#borra_fallos, #limpia_log) — Limpia el registro de avisos pasados
+
+🥖 #modo_silencio (#pausa_avisos, #silencio_bot) — Silencia avisos no esenciales temporalmente
+
+🥖 #activar_avisos (#vuelve_avisos, #sonido_bot) — Reactiva notificaciones normales del bot
+
+🥖 #revisar_prefijo (#ver_prefijo, #signo_actual) — Muestra cuál prefijo está activo ahora
+
+🥖 #probar_comando (#test_orden, #chequea_sintaxis) — Comprueba si una orden está bien escrita
+
+🥖 #buscar_comando (#encuentra_orden, #filtra_menu) — Busca un comando por palabra clave
+
+🥖 #ver_bloque (#seccion_menu, #muestra_bloque) — Muestra una categoría específica del menú
+
+🥖 #estadistica_comandos (#uso_ordenes, #top_comandos) — Revisa qué comandos se usan más
+
+🥖 #bloqueo_temporal (#pausa_usuario, #freno_temporal) — Aplica pausa temporal en una prueba
+
+🥖 #desbloqueo_rapido (#libera_usuario, #quita_freno) — Quita una pausa o restricción de prueba
+
+🥖 #permiso_sala (#acceso_sala, #reglas_sala) — Verifica permisos habilitados en la sala
+
+🥖 #modo_mantenimiento (#bot_en_obra, #pausa_tecnica) — Activa o revisa estado de mantenimiento
+
+🥖 #fin_mantenimiento (#bot_listo, #vuelve_linea) — Sale del estado de mantenimiento
+
+🥖 #sincronizar_datos (#sync_bot, #actualiza_cache) — Fuerza actualización de caché o datos
+
+🥖 #vaciar_cache (#limpia_cache, #purga_temp) — Limpia datos temporales en memoria
+
+🥖 #verificar_integridad (#check_datos, #audita_archivos) — Comprueba que los registros estén íntegros
+
+🥖 #respaldo_rapido (#copia_ya, #guarda_estado) — Genera respaldo rápido del estado
+
+🥖 #restaurar_punto (#vuelve_punto, #carga_respaldo) — Restaura un punto de respaldo guardado
+
+🥖 #listar_respaldos (#ver_backups, #copias_guardadas) — Muestra respaldos disponibles
+
+🥖 #nota_sistema (#aviso_admin, #anuncio_sistema) — Registra una nota técnica de sistema
+
+🥖 #chequeo_completo (#auditoria_total, #scan_bot) — Ejecuta revisión general de estado
+
+🥖 #apagado_suave (#cierra_unidad, #reposo_bot) — Cierra la sesión de la unidad ordenadamente
