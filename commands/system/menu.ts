@@ -138,7 +138,9 @@ const SECTIONS: MenuSection[] = [
       '  🥖 #humor (#animo, #genio) — Mira o ajusta mi estado emocional',
       '  🥖 #afinidad (#cercania, #lazo) — Mide qué tanta confianza hay',
       '  🥖 #escena (#drama, #teatro) — Una escena dramática porque sí',
-      '  🥖 #baguette (#pan, #horneado) — ¡Trae pan y compártelo!'
+      '  🥖 #baguette (#pan, #horneado) — ¡Trae pan y compártelo!',
+      '  🥖 #pedido_madrugada (#encargo_alba) — Programa pan para la primera hornada',
+      '  🥖 #reparto_express (#envio_caliente) — Despacha pan recién hecho'
     ].join('\n')
   },
   {
@@ -157,11 +159,55 @@ const SECTIONS: MenuSection[] = [
     ].join('\n')
   },
   {
+    id: 'gacha',
+    label: 'gacha',
+    aliases: ['gacha', 'tirada', 'coleccion', 'colección', 'cartas', 'banner'],
+    content: [
+      '🌀 *05 · GACHA (PANADERÍA, VOCALOID & UTAU)*',
+      '  🥖 #tirada (#gacha, #girar_gacha, #roll_teto) — Tirada simple (admite filtro)',
+      '  🥖 #tirada_multi (#multi_gacha, #gacha5, #tirada5) — 5 tiradas en un mensaje',
+      '  🥖 #coleccion (#mi_gacha, #album_teto, #inventario_gacha) — Revisa o filtra piezas',
+      '  🥖 #vitrina_gacha (#probabilidades_gacha, #rates_gacha, #banner_teto) — Rates y pool',
+      '  🥖 #regalar_carta (#ceder_pieza, #dar_gacha, #transferir_carta) — Regala una pieza',
+      '  🥖 #estadisticas_gacha (#stats_gacha, #valor_coleccion, #resumen_gacha) — Stats y valor'
+    ].join('\n')
+  },
+  {
+    id: 'vocalsynth',
+    label: 'vocalsynth',
+    aliases: ['vocalsynth', 'vocaloid', 'utau', 'afinacion', 'banco_voz', 'dueto'],
+    content: [
+      '🌀 *06 · VOCALOID & UTAU*',
+      '  🥖 #afinacion_utau (#pitch_utau, #afinar_voz, #tono_utau) — Afinación y pitch UTAU',
+      '  🥖 #banco_voz (#voicebank, #vb_utau, #voz_banco) — Selecciona o revisa voicebanks',
+      '  🥖 #dueto_vocaloid (#dueto_utau, #collab_sint, #duo_vocal) — Arma un dueto vocal',
+      '  🥖 #tempo_bpm (#bpm_vocal, #ritmo_ust, #tempo_pista) — Fija o sugiere BPM',
+      '  🥖 #respiracion_pista (#breath_utau, #respiro_voz, #aire_vocal) — Pausas de aire',
+      '  🥖 #concierto_virtual (#live_vocaloid, #show_utau, #escenario_teto) — Escenario virtual',
+      '  🥖 #mezcla_stems (#mix_vocal, #stems_ust, #master_voz) — Balance de stems',
+      '  🥖 #perfil_sintetizador (#ficha_vocal, #info_utau, #bio_vocaloid) — Ficha de voz'
+    ].join('\n')
+  },
+  {
+    id: 'gifs',
+    label: 'gifs',
+    aliases: ['gifs', 'gif', 'acciones', 'reacciones', 'cariño', 'bromas'],
+    content: [
+      '🌀 *07 · GIFS & ACCIONES*',
+      '  🥖 *Cariño:* #cookie #cuddle #feed #handhold #highfive #hug #kiss #love #pat #peck #tea',
+      '  🥖 *Alegría:* #celebrate #clap #dance #happy #jump #laugh #nod #smile #thumbsup #wave #wink',
+      '  🥖 *Ánimo:* #angry #blush #cringe #cry #dramatic #facepalm #pout #sad #scared #scream #sigh #yawn',
+      '  🥖 *Miradas:* #bleh #lurk #shy #smug #stare #surprised',
+      '  🥖 *Bromas:* #baka #bite #bonk #kill #killall #lick #patear #poke #psycho #punch #push #shoot #slap #step #tickle',
+      '  🥖 *Diario:* #bored #drunk #eat #heat #nom #nope #run #shrug #sleep #think'
+    ].join('\n')
+  },
+  {
     id: 'stickers',
     label: 'stickers',
     aliases: ['stickers', 'sticker', 'estampa', 'cromo', 'visual'],
     content: [
-      '🌀 *05 · ESTAMPAS & VISUAL*',
+      '🌀 *08 · ESTAMPAS & VISUAL*',
       '  🥖 #estampa (#cromo, #fichaimg) — Imagen, GIF o clip a sticker',
       '  🥖 #vozestampa (#eco, #canto) — Sticker + nota de voz/audio',
       '  🥖 #desarma (#extrae, #aimg) — Saca la imagen de un sticker',
@@ -174,7 +220,7 @@ const SECTIONS: MenuSection[] = [
     label: 'juegos',
     aliases: ['juegos', 'juego', 'azar', 'suerte', 'dado', 'trivia'],
     content: [
-      '🌀 *06 · JUEGOS & SUERTE*',
+      '🌀 *09 · JUEGOS & SUERTE*',
       '  🥖 #lanzamiento (#dado, #tirada) — Dado o número aleatorio',
       '  🥖 #veredicto (#elige, #sorteo) — Elige entre opciones con /',
       '  🥖 #trivia (#pregunta, #quiz) — Ronda rápida de preguntas',
@@ -186,7 +232,7 @@ const SECTIONS: MenuSection[] = [
     label: 'grupo',
     aliases: ['grupo', 'relaciones', 'dinamicas', 'social', 'quimica'],
     content: [
-      '🌀 *07 · GRUPO & CHISPAS*',
+      '🌀 *10 · GRUPO & CHISPAS*',
       '  🥖 #quimica (#chispas, #afinidades) — Mide química o dinámica',
       '  🥖 #encuesta (#votacion, #sondeo) — Votación rápida en el chat',
       '  🥖 #ranking (#top, #podio) — Top de actividad o puntos',
@@ -198,7 +244,7 @@ const SECTIONS: MenuSection[] = [
     label: 'utilidades',
     aliases: ['utilidades', 'util', 'texto', 'creatividad', 'herramientas'],
     content: [
-      '🌀 *08 · TEXTO & INGENIO*',
+      '🌀 *11 · TEXTO & INGENIO*',
       '  🥖 #pista (#dato, #curiosidad) — Un dato curioso sin rodeos',
       '  🥖 #definicion (#significado, #glosario) — Explica con estilo Teto',
       '  🥖 #traduce (#versiona, #idioma_texto) — Traduce o adapta texto',
@@ -210,7 +256,7 @@ const SECTIONS: MenuSection[] = [
     label: 'musica',
     aliases: ['musica', 'música', 'ritmo', 'vocal', 'anime', 'indie', 'lore_teto'],
     content: [
-      '🌀 *09 · RITMO, VOCAL & LORE*',
+      '🌀 *12 · RITMO, VOCAL & LORE*',
       '  🥖 #cancion (#tema, #pista_mus) — Sugiere canción según el ánimo',
       '  🥖 #letra_vibra (#estrofa, #verso_teto) — Estrofa o idea con ritmo',
       '  🥖 #lore_check (#dato_teto, #trivia_teto) — Dato o trivia de Teto',
@@ -222,7 +268,7 @@ const SECTIONS: MenuSection[] = [
     label: 'admin',
     aliases: ['admin', 'administracion', 'administración', 'seguridad', 'mantenimiento'],
     content: [
-      '🌀 *10 · CONTROL & MANTENIMIENTO*',
+      '🌀 *13 · CONTROL & MANTENIMIENTO*',
       '  🥖 #admin_check (#permisos, #rol_chat) — Revisa permisos del chat',
       '  🥖 #antispam (#freno, #moderacion) — Control básico anti-flood',
       '  🥖 #diagnostico (#salud, #check_bot) — Estado de memoria y red',
@@ -276,7 +322,7 @@ function formatSectionsList(prefix = '#'): string {
     TETO_MID,
     lines,
     TETO_MID,
-    `🥖 *Ejemplo:* \`${prefix}menu teto\``,
+    `🥖 *Ejemplo:* \`${prefix}menu gacha\``,
     TETO_BOT
   ].join('\n')
 }
@@ -371,7 +417,6 @@ async function sendMenuPayload(
   sock: WASocket,
   chatId: string,
   fullText: string,
-  shortCaption: string,
   mentions: string[] = [],
   msg?: proto.IWebMessageInfo
 ) {
@@ -384,20 +429,11 @@ async function sendMenuPayload(
 
   try {
     const imageBuffer = await fs.promises.readFile(imagePath)
-    if (fullText.length <= 950) {
-      return sock.sendMessage(
-        chatId,
-        { image: imageBuffer, caption: fullText, mentions },
-        quoteOpt
-      )
-    }
-
-    await sock.sendMessage(
+    return sock.sendMessage(
       chatId,
-      { image: imageBuffer, caption: shortCaption, mentions },
+      { image: imageBuffer, caption: fullText, mentions },
       quoteOpt
     )
-    return sock.sendMessage(chatId, { text: fullText, mentions }, quoteOpt)
   } catch {
     return sock.sendMessage(chatId, { text: fullText, mentions }, quoteOpt)
   }
@@ -407,7 +443,7 @@ export const menuCommand: BotCommand = {
   name: 'repertorio',
   aliases: ['cartel', 'indice', 'menu'],
   category: 'Sistema, prefijo y control',
-  description: 'Envía PTV (si existe), imagen de repertorio y el menú o sección de Kasane Teto.',
+  description: 'Envía PTV (si existe) y un solo mensaje con imagen y el menú o sección de Kasane Teto.',
 
   async execute({ sock, chatId, senderId, msg, rawArgs, chatRecord, userRecord, store }: CommandContext) {
     const prefix = getChatPrefix(chatRecord)
@@ -421,14 +457,7 @@ export const menuCommand: BotCommand = {
       if (['secciones', 'lista', 'categorias', 'categorías'].includes(normalizeQuery(query))) {
         await sendOptionalPtv(sock, chatId, msg)
         const listText = formatSectionsList(prefix)
-        await sendMenuPayload(
-          sock,
-          chatId,
-          listText,
-          `♦ *SECCIONES DE KASANE TETO* (@${userTag})`,
-          mentions,
-          msg
-        )
+        await sendMenuPayload(sock, chatId, listText, mentions, msg)
         return
       }
 
@@ -458,14 +487,7 @@ export const menuCommand: BotCommand = {
         TETO_BOT
       ].join('\n')
 
-      await sendMenuPayload(
-        sock,
-        chatId,
-        text,
-        `♦ *SECCIÓN ${section.label.toUpperCase()}* · @${userTag}`,
-        mentions,
-        msg
-      )
+      await sendMenuPayload(sock, chatId, text, mentions, msg)
       return
     }
 
@@ -491,14 +513,6 @@ export const menuCommand: BotCommand = {
     ].join('\n')
 
     const fullText = `${header}\n\n${body}\n${footer}`
-    const shortCaption = [
-      TETO_TOP,
-      '♦ *KASANE TETO · REPERTORIO*',
-      getTetoMoodHeader(mood, affection, userTag),
-      `🥖 Escribe \`${prefix}menu <sección>\` para ver una categoría.`,
-      TETO_BOT
-    ].join('\n')
-
-    await sendMenuPayload(sock, chatId, fullText, shortCaption, mentions, msg)
+    await sendMenuPayload(sock, chatId, fullText, mentions, msg)
   }
 }
