@@ -158,7 +158,7 @@ export function getGachaUserTag(senderId?: string): string {
 }
 
 export function getUserGachaState(ctx: CommandContext): UserGachaData {
-  const userObj = (ctx.userRecord || {}) as Record<string, unknown>
+  const userObj = (ctx.userRecord || {}) as unknown as Record<string, unknown>
   if (!userObj.gacha || typeof userObj.gacha !== 'object') {
     userObj.gacha = {
       tiradas: 0,
