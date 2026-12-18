@@ -9,7 +9,7 @@ export const repartoExpressCommand: BotCommand = {
 
   async execute(ctx) {
     const userTag = getUserTag(ctx.senderId)
-    const destino = ctx.args?.join(' ').trim() || 'al chat'
+    const destino = ctx.rawArgs?.trim() || 'al chat'
 
     await sendTetoReply(
       ctx,
