@@ -9,7 +9,7 @@ export const pedidoMadrugadaCommand: BotCommand = {
 
   async execute(ctx) {
     const userTag = getUserTag(ctx.senderId)
-    const detalle = ctx.args?.join(' ').trim() || '2 baguettes clásicas'
+    const detalle = ctx.rawArgs?.trim() || '2 baguettes clásicas'
 
     await sendTetoReply(
       ctx,
