@@ -1,21 +1,17 @@
-import fs from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { getChatPrefix } from '../core/prefix.js'
 import type { CommandContext } from '../types/teto.js'
 
 export interface GifActionConfig {
   actionKey: string
+  searchQuery?: string
   soloText: string
   targetText: string
-  fallbackGifUrls: readonly string[]
 }
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const LOCAL_GIF_DIRS = [
-  path.join(__dirname, '..', '..', 'assets', 'gifs'),
-  path.join(process.cwd(), 'assets', 'gifs')
-]
+interface GifSourceProvider {
+  name: string
+  fetchGifUrl: (query: string) => Promise<string | null>
+}
 
 function extractMentionOrQuotedJid(ctx: CommandContext): string {
   const m = ctx.msg.message
@@ -37,29 +33,127 @@ function extractMentionOrQuotedJid(ctx: CommandContext): string {
   return ''
 }
 
-function findLocalGifBuffer(actionKey: string): Buffer | null {
-  const baseDir = LOCAL_GIF_DIRS.find(dir => fs.existsSync(dir))
-  if (!baseDir) return null
+function pickRandom<T>(items: readonly T[]): T | undefined {
+  if (!items.length) return undefined
+  return items[Math.floor(Math.random() * items.length)]
+}
 
-  const candidates = [
-    path.join(baseDir, `${actionKey}.mp4`),
-    path.join(baseDir, `${actionKey}.gif`),
-    path.join(baseDir, actionKey, '1.mp4'),
-    path.join(baseDir, actionKey, '1.gif')
-  ]
+// Fuente 1: Giphy (requiere GIPHY_API_KEY en el entorno)
+const giphyProvider: GifSourceProvider = {
+  name: 'giphy',
+  async fetchGifUrl(query: string): Promise<string | null> {
+    const apiKey = (process.env.GIPHY_API_KEY || '').trim()
+    if (!apiKey) return null
 
-  for (const filePath of candidates) {
-    if (fs.existsSync(filePath)) {
-      return fs.readFileSync(filePath)
+    const url = new URL('https://api.giphy.com/v1/gifs/search')
+    url.searchParams.set('api_key', apiKey)
+    url.searchParams.set('q', query)
+    url.searchParams.set('limit', '15')
+    url.searchParams.set('rating', 'pg-13')
+
+    const res = await fetch(url.toString(), { signal: AbortSignal.timeout(6_000) })
+    if (!res.ok) return null
+
+    const json = (await res.json()) as {
+      data?: Array<{
+        images?: {
+          looping?: { mp4?: string }
+          downsized_medium?: { url?: string }
+          original?: { mp4?: string; url?: string }
+        }
+      }>
+    }
+
+    const urls = (json.data || [])
+      .map(
+        item =>
+          item.images?.looping?.mp4 ||
+          item.images?.original?.mp4 ||
+          item.images?.downsized_medium?.url ||
+          item.images?.original?.url
+      )
+      .filter((u): u is string => Boolean(u))
+
+    return pickRandom(urls) ?? null
+  }
+}
+
+// Fuente 2: Tenor (requiere TENOR_API_KEY en el entorno)
+const tenorProvider: GifSourceProvider = {
+  name: 'tenor',
+  async fetchGifUrl(query: string): Promise<string | null> {
+    const apiKey = (process.env.TENOR_API_KEY || '').trim()
+    if (!apiKey) return null
+
+    const url = new URL('https://tenor.googleapis.com/v2/search')
+    url.searchParams.set('key', apiKey)
+    url.searchParams.set('q', query)
+    url.searchParams.set('limit', '15')
+    url.searchParams.set('media_filter', 'mp4,gif')
+
+    const res = await fetch(url.toString(), { signal: AbortSignal.timeout(6_000) })
+    if (!res.ok) return null
+
+    const json = (await res.json()) as {
+      results?: Array<{
+        media_formats?: {
+          loopedmp4?: { url?: string }
+          mp4?: { url?: string }
+          gif?: { url?: string }
+        }
+      }>
+    }
+
+    const urls = (json.results || [])
+      .map(
+        item =>
+          item.media_formats?.loopedmp4?.url ||
+          item.media_formats?.mp4?.url ||
+          item.media_formats?.gif?.url
+      )
+      .filter((u): u is string => Boolean(u))
+
+    return pickRandom(urls) ?? null
+  }
+}
+
+// Fuente 3: Pool de URLs por entorno (GIF_SOURCES_JSON='{"hug":["https://..."]}')
+const envPoolProvider: GifSourceProvider = {
+  name: 'env_pool',
+  async fetchGifUrl(query: string): Promise<string | null> {
+    const raw = (process.env.GIF_SOURCES_JSON || '').trim()
+    if (!raw) return null
+
+    try {
+      const parsed = JSON.parse(raw) as Record<string, string[]>
+      const list = parsed[query.toLowerCase()]
+      if (!Array.isArray(list) || !list.length) return null
+      return pickRandom(list) ?? null
+    } catch {
+      return null
+    }
+  }
+}
+
+const PROVIDERS: readonly GifSourceProvider[] = [
+  giphyProvider,
+  tenorProvider,
+  envPoolProvider
+]
+
+async function resolveGifFromSources(actionKey: string, searchQuery?: string): Promise<string | null> {
+  const query = (searchQuery || `anime ${actionKey}`).trim()
+
+  for (const provider of PROVIDERS) {
+    try {
+      const url = await provider.fetchGifUrl(query)
+      if (url) return url
+    } catch (err) {
+      console.warn(`[gifSources:${provider.name}] Falló en "${query}":`, (err as Error)?.message || err)
     }
   }
 
   return null
-}
-
-function pickRandomItem<T>(items: readonly T[]): T | undefined {
-  if (!items.length) return undefined
-  return items[Math.floor(Math.random() * items.length)]
 }
 
 export async function runGifAction(
@@ -82,25 +176,10 @@ export async function runGifAction(
         .replaceAll('{actor}', actorTag)
         .replaceAll('{prefix}', prefix)
 
-  const localBuffer = findLocalGifBuffer(config.actionKey)
-  const gifUrl = pickRandomItem(config.fallbackGifUrls)
+  const gifUrl = await resolveGifFromSources(config.actionKey, config.searchQuery)
 
-  try {
-    if (localBuffer) {
-      await sock.sendMessage(
-        chatId,
-        {
-          video: localBuffer,
-          gifPlayback: true,
-          caption,
-          mentions
-        } as never,
-        msg ? { quoted: msg as never } : undefined
-      )
-      return
-    }
-
-    if (gifUrl) {
+  if (gifUrl) {
+    try {
       await sock.sendMessage(
         chatId,
         {
@@ -112,9 +191,12 @@ export async function runGifAction(
         msg ? { quoted: msg as never } : undefined
       )
       return
+    } catch (err) {
+      console.warn(
+        `[gifAction:${config.actionKey}] No se pudo enviar el medio (${gifUrl}):`,
+        (err as Error)?.message || err
+      )
     }
-  } catch (err) {
-    console.warn(`[gifAction:${config.actionKey}] Falló el envío multimedia:`, (err as Error)?.message || err)
   }
 
   await sock.sendMessage(
