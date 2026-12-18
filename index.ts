@@ -1,35 +1,14 @@
+import fs from 'node:fs'
 import http from 'node:http'
+import path from 'node:path'
 import { timingSafeEqual } from 'node:crypto'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import makeWASocket, {
   DisconnectReason,
   fetchLatestBaileysVersion
 } from '@whiskeysockets/baileys'
 import type { WASocket, proto } from '@whiskeysockets/baileys'
 import pino from 'pino'
-import { menuCommand } from './commands/system/menu.js'
-import { latidoCommand } from './commands/system/latido.js'
-import { pulsoCommand } from './commands/system/pulso.js'
-import { llaveCommand } from './commands/system/llave.js'
-import { estampaCommand } from './commands/stickers/estampa.js'
-import { desarmaCommand } from './commands/stickers/desarma.js'
-import { rotuloCommand } from './commands/stickers/rotulo.js'
-import { espejoCommand } from './commands/stickers/espejo.js'
-import { vozestampaCommand } from './commands/stickers/vozestampa.js'
-import { anotaCommand } from './commands/memory/anota.js'
-import { borraCommand } from './commands/memory/borra.js'
-import { limpiaCommand } from './commands/memory/limpia.js'
-import { recuerdosCommand } from './commands/memory/recuerdos.js'
-import { afinidadCommand } from './commands/lore/afinidad.js'
-import { baguetteCommand } from './commands/lore/baguette.js'
-import { escenaCommand } from './commands/lore/escena.js'
-import { humorCommand } from './commands/lore/humor.js'
-import { bovedaCommand } from './commands/economy/boveda.js'
-import { cestaCommand } from './commands/economy/cesta.js'
-import { convidaCommand } from './commands/economy/convida.js'
-import { desayunoCommand } from './commands/economy/desayuno.js'
-import { hornearCommand } from './commands/economy/hornear.js'
-import { retirapanCommand } from './commands/economy/retirapan.js'
-import { vitrinaCommand } from './commands/economy/vitrina.js'
 import {
   getDbInfo,
   getOrCreateChat,
@@ -41,32 +20,7 @@ import {
 import { getChatPrefix } from './src/core/prefix.js'
 import type { BotCommand, DbState } from './src/types/teto.js'
 
-const COMMANDS: BotCommand[] = [
-  menuCommand,
-  latidoCommand,
-  pulsoCommand,
-  llaveCommand,
-  estampaCommand,
-  desarmaCommand,
-  rotuloCommand,
-  espejoCommand,
-  vozestampaCommand,
-  anotaCommand,
-  borraCommand,
-  recuerdosCommand,
-  limpiaCommand,
-  humorCommand,
-  afinidadCommand,
-  escenaCommand,
-  baguetteCommand,
-  cestaCommand,
-  desayunoCommand,
-  hornearCommand,
-  convidaCommand,
-  vitrinaCommand,
-  bovedaCommand,
-  retirapanCommand
-]
+const COMMANDS: BotCommand[] = []
 const WEB_PORT = Number(process.env.PAIRING_PORT || process.env.PORT || 3000)
 /** Si está definido, el panel de emparejamiento exige ?token=... */
 const PAIRING_TOKEN = (process.env.PAIRING_TOKEN || '').trim()
@@ -105,6 +59,82 @@ const pairingState: PairingState = {
   pairingPhone: null,
   lastUpdated: new Date().toISOString(),
   errorMessage: null
+}
+
+// --- Cargador automático de comandos --------------------------------------------
+
+function isBotCommand(value: unknown): value is BotCommand {
+  if (!value || typeof value !== 'object') return false
+  const cmd = value as Partial<BotCommand>
+  return (
+    typeof cmd.name === 'string' &&
+    cmd.name.trim().length > 0 &&
+    Array.isArray(cmd.aliases) &&
+    typeof cmd.execute === 'function'
+  )
+}
+
+function collectCommandFiles(dirPath: string): string[] {
+  if (!fs.existsSync(dirPath)) return []
+  const entries = fs.readdirSync(dirPath, { withFileTypes: true })
+  const files: string[] = []
+
+  for (const entry of entries) {
+    const fullPath = path.join(dirPath, entry.name)
+    if (entry.isDirectory()) {
+      files.push(...collectCommandFiles(fullPath))
+      continue
+    }
+
+    const isCommandFile =
+      (entry.name.endsWith('.ts') || entry.name.endsWith('.js')) &&
+      !entry.name.endsWith('.d.ts') &&
+      !entry.name.endsWith('.test.ts') &&
+      !entry.name.endsWith('.test.js')
+
+    if (isCommandFile) {
+      files.push(fullPath)
+    }
+  }
+
+  return files.sort()
+}
+
+async function loadCommandsFromDir(): Promise<void> {
+  const currentFile = fileURLToPath(import.meta.url)
+  const currentDir = path.dirname(currentFile)
+
+  const candidates = [
+    path.join(currentDir, 'commands'),
+    path.join(process.cwd(), 'commands'),
+    path.join(process.cwd(), 'dist', 'commands')
+  ]
+
+  const targetDir = candidates.find(dir => fs.existsSync(dir))
+  if (!targetDir) {
+    console.warn('[commands] No se encontró carpeta de comandos.')
+    COMMANDS.length = 0
+    return
+  }
+
+  const files = collectCommandFiles(targetDir)
+  const loaded: BotCommand[] = []
+  const seenNames = new Set<string>()
+
+  for (const filePath of files) {
+    const mod = (await import(pathToFileURL(filePath).href)) as Record<string, unknown>
+    for (const exported of Object.values(mod)) {
+      if (!isBotCommand(exported)) continue
+      const key = exported.name.trim().toLowerCase()
+      if (seenNames.has(key)) continue
+      seenNames.add(key)
+      loaded.push(exported)
+    }
+  }
+
+  COMMANDS.length = 0
+  COMMANDS.push(...loaded)
+  console.log(`[commands] Cargados ${COMMANDS.length} comandos desde ${targetDir}`)
 }
 
 // Filtra el error ruidoso de Baileys al reintentar envíos fallidos tras hibernación/sesión LID.
@@ -697,6 +727,7 @@ async function handleIncomingMessage(
 
 export async function startTetoBot(): Promise<void> {
   startPairingWebServer()
+  await loadCommandsFromDir()
 
   const dbInfo = getDbInfo()
   console.log(`Iniciando Kasane Teto [BD: ${dbInfo.driver} -> ${dbInfo.target}]`)
