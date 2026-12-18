@@ -6,6 +6,7 @@ export interface GifActionConfig {
   searchQuery?: string
   soloText: string
   targetText: string
+  fallbackGifUrls?: readonly string[]
 }
 
 interface GifSourceProvider {
@@ -176,7 +177,9 @@ export async function runGifAction(
         .replaceAll('{actor}', actorTag)
         .replaceAll('{prefix}', prefix)
 
-  const gifUrl = await resolveGifFromSources(config.actionKey, config.searchQuery)
+  const gifUrl =
+    (await resolveGifFromSources(config.actionKey, config.searchQuery)) ||
+    pickRandom(config.fallbackGifUrls ?? [])
 
   if (gifUrl) {
     try {
