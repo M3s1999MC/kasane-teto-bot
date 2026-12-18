@@ -1,4 +1,6 @@
-import type { proto } from '@whiskeysockets/baileys'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { getChatPrefix } from '../core/prefix.js'
 import type { CommandContext } from '../types/teto.js'
 
@@ -8,6 +10,12 @@ export interface GifActionConfig {
   targetText: string
   fallbackGifUrls: readonly string[]
 }
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const LOCAL_GIF_DIRS = [
+  path.join(__dirname, '..', '..', 'assets', 'gifs'),
+  path.join(process.cwd(), 'assets', 'gifs')
+]
 
 function extractMentionOrQuotedJid(ctx: CommandContext): string {
   const m = ctx.msg.message
@@ -27,6 +35,31 @@ function extractMentionOrQuotedJid(ctx: CommandContext): string {
   if (digits.length >= 7) return `${digits}@s.whatsapp.net`
 
   return ''
+}
+
+function findLocalGifBuffer(actionKey: string): Buffer | null {
+  const baseDir = LOCAL_GIF_DIRS.find(dir => fs.existsSync(dir))
+  if (!baseDir) return null
+
+  const candidates = [
+    path.join(baseDir, `${actionKey}.mp4`),
+    path.join(baseDir, `${actionKey}.gif`),
+    path.join(baseDir, actionKey, '1.mp4'),
+    path.join(baseDir, actionKey, '1.gif')
+  ]
+
+  for (const filePath of candidates) {
+    if (fs.existsSync(filePath)) {
+      return fs.readFileSync(filePath)
+    }
+  }
+
+  return null
+}
+
+function pickRandomItem<T>(items: readonly T[]): T | undefined {
+  if (!items.length) return undefined
+  return items[Math.floor(Math.random() * items.length)]
 }
 
 export async function runGifAction(
@@ -49,21 +82,39 @@ export async function runGifAction(
         .replaceAll('{actor}', actorTag)
         .replaceAll('{prefix}', prefix)
 
-  const gifUrl =
-    config.fallbackGifUrls[Math.floor(Math.random() * config.fallbackGifUrls.length)]
+  const localBuffer = findLocalGifBuffer(config.actionKey)
+  const gifUrl = pickRandomItem(config.fallbackGifUrls)
 
-  if (gifUrl) {
-    await sock.sendMessage(
-      chatId,
-      {
-        video: { url: gifUrl },
-        gifPlayback: true,
-        caption,
-        mentions
-      } as never,
-      msg ? { quoted: msg as never } : undefined
-    )
-    return
+  try {
+    if (localBuffer) {
+      await sock.sendMessage(
+        chatId,
+        {
+          video: localBuffer,
+          gifPlayback: true,
+          caption,
+          mentions
+        } as never,
+        msg ? { quoted: msg as never } : undefined
+      )
+      return
+    }
+
+    if (gifUrl) {
+      await sock.sendMessage(
+        chatId,
+        {
+          video: { url: gifUrl },
+          gifPlayback: true,
+          caption,
+          mentions
+        } as never,
+        msg ? { quoted: msg as never } : undefined
+      )
+      return
+    }
+  } catch (err) {
+    console.warn(`[gifAction:${config.actionKey}] Falló el envío multimedia:`, (err as Error)?.message || err)
   }
 
   await sock.sendMessage(
