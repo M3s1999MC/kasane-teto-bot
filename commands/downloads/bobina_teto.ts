@@ -5,15 +5,19 @@ import {
   extractFirstUrl,
   getDownloadUserTag,
   isValidHttpUrl,
-  runYtdlpDownload,
+  runApiDownload,
   sendDownloadReply
 } from '../../src/utils/tetoDownloads.js'
+
+function resolveVideoMimetype(filePath: string): string {
+  return filePath.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4'
+}
 
 export const bobinaTetoCommand: BotCommand = {
   name: 'bobina_teto',
   aliases: ['cinta_mp4', 'rollo_dl'],
   category: 'Descargas',
-  description: 'Descarga un video en MP4 (hasta 720p) desde un enlace compatible.',
+  description: 'Descarga un video desde un enlace compatible mediante la API configurada.',
 
   async execute(ctx) {
     const userTag = getDownloadUserTag(ctx.senderId)
@@ -29,9 +33,12 @@ export const bobinaTetoCommand: BotCommand = {
 
     await sendDownloadReply(ctx, `🌀 *BOBINA DE TETO:* Bajando clip para @${userTag}...`)
 
-    const result = await runYtdlpDownload(url, 'video')
+    const result = await runApiDownload(url, 'video')
     if (!result) {
-      await sendDownloadReply(ctx, `¡Hmph! Falló la descarga del video, @${userTag}.`)
+      await sendDownloadReply(
+        ctx,
+        `¡Hmph! Falló la descarga del video, @${userTag}. Revisa \`DOWNLOAD_API_URL\` en Render.`
+      )
       return
     }
 
@@ -42,7 +49,7 @@ export const bobinaTetoCommand: BotCommand = {
         ctx.chatId,
         {
           video: videoBuffer,
-          mimetype: 'video/mp4',
+          mimetype: resolveVideoMimetype(result.filePath),
           caption: `🎬 *${result.title}* · @${userTag}`,
           mentions
         } as never,
