@@ -274,6 +274,18 @@ const SECTIONS: MenuSection[] = [
       '  🥖 #diagnostico (#salud, #check_bot) — Estado de memoria y red',
       '  🥖 #respaldo (#backup, #exporta_mem) — Respaldo seguro de datos'
     ].join('\n')
+  },
+  {
+    id: 'descargas',
+    label: 'descargas',
+    aliases: ['descargas', 'bobina', 'horno_dl', 'cromo_url'],
+    content: [
+      '🌀 *14 · DESCARGAS*',
+      '  🥖 #horno_audio (#pista_teto, #eco_mp3) — Audio desde enlace',
+      '  🥖 #bobina_teto (#cinta_mp4, #rollo_dl) — Video MP4 (hasta 720p)',
+      '  🥖 #pirueta_tt (#rulo_clip, #pasarela_dl) — Clip de TikTok',
+      '  🥖 #cromo_url (#lamina_dl, #ficha_url) — Imagen directa por URL'
+    ].join('\n')
   }
 ]
 
