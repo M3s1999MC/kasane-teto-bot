@@ -22,34 +22,40 @@ export function extractFirstUrl(raw?: string): string | null {
   return match ? match[0] : null
 }
 
-export function isValidHttpUrl(value: string): boolean {
+export function parseHttpUrl(value?: string | null): URL | null {
+  const clean = (value || '').trim()
+  if (!clean) return null
+  const withScheme = /^https?:\/\//i.test(clean) ? clean : `https://${clean}`
   try {
-    const parsed = new URL(value)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+    const parsed = new URL(withScheme)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+    if (!parsed.hostname) return null
+    return parsed
   } catch {
-    return false
+    return null
   }
 }
 
+export function isValidHttpUrl(value: string): boolean {
+  return parseHttpUrl(value) !== null
+}
+
 export function normalizeMediaUrl(rawUrl: string): string {
-  try {
-    const parsed = new URL(rawUrl)
-    const host = parsed.hostname.toLowerCase()
+  const parsed = parseHttpUrl(rawUrl)
+  if (!parsed) return rawUrl.trim()
 
-    if (host.includes('youtube.com') && parsed.pathname === '/watch') {
-      const videoId = parsed.searchParams.get('v')
-      if (videoId) return `https://www.youtube.com/watch?v=${videoId}`
-    }
-
-    if (host === 'youtu.be') {
-      const id = parsed.pathname.replace(/^\/+/, '').split('/')[0]
-      if (id) return `https://www.youtube.com/watch?v=${id}`
-    }
-
-    return parsed.toString()
-  } catch {
-    return rawUrl
+  const host = parsed.hostname.toLowerCase()
+  if (host.includes('youtube.com') && parsed.pathname === '/watch') {
+    const videoId = parsed.searchParams.get('v')
+    if (videoId) return `https://www.youtube.com/watch?v=${videoId}`
   }
+
+  if (host === 'youtu.be') {
+    const id = parsed.pathname.replace(/^\/+/, '').split('/')[0]
+    if (id) return `https://www.youtube.com/watch?v=${id}`
+  }
+
+  return parsed.toString()
 }
 
 function sanitizeExt(mimeOrUrl: string, mode: 'video' | 'audio'): string {
@@ -67,12 +73,13 @@ export async function runApiDownload(
   rawUrl: string,
   mode: 'video' | 'audio'
 ): Promise<DownloadResult | null> {
-  const apiBase = (process.env.DOWNLOAD_API_URL || '').trim()
+  const apiBase = parseHttpUrl(process.env.DOWNLOAD_API_URL)
   if (!apiBase) return null
 
   const cleanUrl = normalizeMediaUrl(rawUrl)
   const apiKey = (process.env.DOWNLOAD_API_KEY || '').trim()
-  const endpoint = new URL(apiBase)
+
+  const endpoint = new URL(apiBase.toString())
   endpoint.searchParams.set('url', cleanUrl)
   endpoint.searchParams.set('mode', mode)
 
@@ -96,10 +103,12 @@ export async function runApiDownload(
       downloadUrl?: string
       title?: string
     }
-    const mediaUrl = (data.downloadUrl || data.url || '').trim()
-    if (!mediaUrl || !isValidHttpUrl(mediaUrl)) return null
+    const mediaUrl = parseHttpUrl(data.downloadUrl || data.url)
+    if (!mediaUrl) return null
 
-    const mediaRes = await fetch(mediaUrl, { signal: AbortSignal.timeout(60_000) })
+    const mediaRes = await fetch(mediaUrl.toString(), {
+      signal: AbortSignal.timeout(60_000)
+    })
     if (!mediaRes.ok) return null
 
     const buf = Buffer.from(await mediaRes.arrayBuffer())
@@ -107,7 +116,7 @@ export async function runApiDownload(
 
     await fs.promises.mkdir(TMP_DIR, { recursive: true })
     const ext = sanitizeExt(
-      `${mediaRes.headers.get('content-type') || ''} ${mediaUrl}`,
+      `${mediaRes.headers.get('content-type') || ''} ${mediaUrl.toString()}`,
       mode
     )
     const filePath = path.join(TMP_DIR, `${Date.now()}-api.${ext}`)
