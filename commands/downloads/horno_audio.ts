@@ -5,15 +5,22 @@ import {
   extractFirstUrl,
   getDownloadUserTag,
   isValidHttpUrl,
-  runYtdlpDownload,
+  runApiDownload,
   sendDownloadReply
 } from '../../src/utils/tetoDownloads.js'
+
+function resolveAudioMimetype(filePath: string): string {
+  const lower = filePath.toLowerCase()
+  if (lower.endsWith('.m4a')) return 'audio/mp4'
+  if (lower.endsWith('.ogg')) return 'audio/ogg; codecs=opus'
+  return 'audio/mpeg'
+}
 
 export const hornoAudioCommand: BotCommand = {
   name: 'horno_audio',
   aliases: ['pista_teto', 'eco_mp3'],
   category: 'Descargas',
-  description: 'Descarga el audio de un enlace compatible (YouTube, TikTok, etc.).',
+  description: 'Descarga el audio de un enlace compatible mediante la API configurada.',
 
   async execute(ctx) {
     const userTag = getDownloadUserTag(ctx.senderId)
@@ -29,11 +36,11 @@ export const hornoAudioCommand: BotCommand = {
 
     await sendDownloadReply(ctx, `🌀 *HORNO DE AUDIO:* Preparando pista para @${userTag}...`)
 
-    const result = await runYtdlpDownload(url, 'audio')
+    const result = await runApiDownload(url, 'audio')
     if (!result) {
       await sendDownloadReply(
         ctx,
-        `¡Hmph! No pude bajar el audio de ese enlace, @${userTag}. Revisa que \`yt-dlp\` y \`ffmpeg\` estén disponibles en el entorno.`
+        `¡Hmph! No pude bajar el audio de ese enlace, @${userTag}. Revisa \`DOWNLOAD_API_URL\` en Render.`
       )
       return
     }
@@ -44,7 +51,7 @@ export const hornoAudioCommand: BotCommand = {
         ctx.chatId,
         {
           audio: audioBuffer,
-          mimetype: 'audio/mpeg',
+          mimetype: resolveAudioMimetype(result.filePath),
           ptt: false
         } as never,
         ctx.msg ? { quoted: ctx.msg as never } : undefined
