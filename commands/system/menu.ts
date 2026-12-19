@@ -111,7 +111,7 @@ const SECTIONS: MenuSection[] = [
     aliases: ['sistema', 'prefijo', 'control', 'llave', 'pulso'],
     content: [
       '🌀 *01 · SISTEMA & PREFIJO*',
-      '  🥖 #repertorio (#menu, #cartel, #indice) — Abre el menú o una sección',
+      '  🥖 #repertorio (#cartel, #indice) — Abre el menú o una sección',
       '  🥖 #llave (#signo, #prefijo) — Cambia o reinicia el prefijo',
       '  🥖 #pulso (#vibra, #estado) — Revisa humor, afinidad y memoria',
       '  🥖 #latido (#ritmo, #senal) — Confirma que sigo activa'
@@ -441,7 +441,7 @@ async function sendMenuPayload(
 
 export const menuCommand: BotCommand = {
   name: 'repertorio',
-  aliases: ['cartel', 'indice', 'menu'],
+  aliases: ['cartel', 'indice'],
   category: 'Sistema, prefijo y control',
   description: 'Envía PTV (si existe) y un solo mensaje con imagen y el menú o sección de Kasane Teto.',
 
