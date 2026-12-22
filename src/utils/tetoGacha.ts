@@ -9,6 +9,7 @@ export interface GachaItem {
   rareza: GachaRarity
   origen: GachaOrigin
   valorBaguettes: number
+  imagen?: string
 }
 
 export interface UserGachaData {
@@ -20,32 +21,36 @@ export interface UserGachaData {
 export const GACHA_POOL: readonly GachaItem[] = [
   // Común
   {
-    id: 'barra_clasica',
-    nombre: 'Baguette Clásica Dorada',
+    id: 'barra_cookie',
+    nombre: 'Baguette Cookie',
     rareza: 'Común',
     origen: 'Panadería',
-    valorBaguettes: 15
+    valorBaguettes: 15,
+    imagen: 'https://i.pinimg.com/736x/82/f5/09/82f5099831a3029e6a1f4fb217943b5a.jpg'
   },
   {
     id: 'bollo_manteca',
     nombre: 'Bollo de Mantequilla Tibia',
     rareza: 'Común',
     origen: 'Panadería',
-    valorBaguettes: 18
+    valorBaguettes: 18,
+    imagen: 'https://i.pinimg.com/736x/11/50/0e/11500e5e9a1b23e08835bac8e31fd8a3.jpg'
   },
   {
-    id: 'galleta_chispas',
+    id: 'galleta_pure_vainilly',
+    nombre: 'Pure Vainilla Cookie',
+    rareza: 'Común',
+    origen: 'Panadería',
+    valorBaguettes: 20,
+    imagen: 'hhttps://i.pinimg.com/736x/02/ce/32/02ce322fb4fce77dffcd76c09ab7594c.jpg'
+  },
+  {
+    id: 'rebel_cookie',
     nombre: 'Galleta de Chispas Rebeldes',
     rareza: 'Común',
     origen: 'Panadería',
-    valorBaguettes: 20
-  },
-  {
-    id: 'ust_basico',
-    nombre: 'Plantilla .UST de Práctica',
-    rareza: 'Común',
-    origen: 'UTAU',
-    valorBaguettes: 22
+    valorBaguettes: 20,
+    imagen: 'https://i.pinimg.com/1200x/fa/b9/a2/fab9a25bf83e9393bccc48206e6e8f37.jpg'
   },
 
   // Raro
@@ -54,35 +59,40 @@ export const GACHA_POOL: readonly GachaItem[] = [
     nombre: 'Brioche con Rulos de Teto',
     rareza: 'Raro',
     origen: 'Híbrido',
-    valorBaguettes: 45
+    valorBaguettes: 45,
+    imagen: 'https://i.pinimg.com/736x/32/ea/97/32ea9776137ce9386f6d78ed05b558e9.jpg'
   },
   {
     id: 'croissant_hoja',
     nombre: 'Croissant de 27 Capas',
     rareza: 'Raro',
     origen: 'Panadería',
-    valorBaguettes: 50
+    valorBaguettes: 50,
+    imagen: 'https://co.pinterest.com/pin/920423242680893825/'
   },
   {
     id: 'focaccia_romero',
     nombre: 'Focaccia de Romero y Brasa',
     rareza: 'Raro',
     origen: 'Panadería',
-    valorBaguettes: 55
+    valorBaguettes: 55,
+    imagen: 'https://i.pinimg.com/736x/67/11/f8/6711f8078beb16f7f5b562ba2683e986.jpg'
   },
   {
     id: 'teto_utau_vcv',
     nombre: 'Kasane Teto · UTAU VCV',
     rareza: 'Raro',
     origen: 'UTAU',
-    valorBaguettes: 55
+    valorBaguettes: 55,
+    imagen: 'https://i.pinimg.com/736x/cb/af/ec/cbafecf35c1a48363b43e4c4211527bd.jpg'
   },
   {
     id: 'defoko_utau',
     nombre: 'Utane Uta (Defoko) · UTAU',
     rareza: 'Raro',
     origen: 'UTAU',
-    valorBaguettes: 50
+    valorBaguettes: 50,
+    imagen: 'https://i.pinimg.com/736x/7e/1c/74/7e1c74aff3031eac60b56547a5fd171b.jpg'
   },
 
   // Épico
@@ -91,42 +101,48 @@ export const GACHA_POOL: readonly GachaItem[] = [
     nombre: 'Teto Modo "¡Hmph!" (Ed. Limitada)',
     rareza: 'Épico',
     origen: 'Híbrido',
-    valorBaguettes: 120
+    valorBaguettes: 120,
+    imagen: 'https://i.pinimg.com/736x/0a/9a/bc/0a9abc63e1216cf9ffd9b3da46f1a4a0.jpg'
   },
   {
     id: 'horno_espiral',
     nombre: 'Horno Espiral de Alta Presión',
     rareza: 'Épico',
     origen: 'Panadería',
-    valorBaguettes: 135
+    valorBaguettes: 135,
+    imagen: 'https://i.pinimg.com/736x/2f/2b/13/2f2b130470b354a898c6099a86605063.jpg'
   },
   {
     id: 'miku_escenario',
     nombre: 'Hatsune Miku · Escenario Digital',
     rareza: 'Épico',
     origen: 'VOCALOID',
-    valorBaguettes: 130
+    valorBaguettes: 130,
+    imagen: 'https://i.pinimg.com/736x/61/cf/10/61cf10c859b367869357e88a52d0c555.jpg'
   },
   {
     id: 'rin_len_duo',
     nombre: 'Kagamine Rin & Len · Dúo',
     rareza: 'Épico',
     origen: 'VOCALOID',
-    valorBaguettes: 135
+    valorBaguettes: 135,
+    imagen: 'https://i.pinimg.com/736x/ba/ec/7a/baec7a5e4755e78590fa5a59d3f98984.jpg'
   },
   {
     id: 'luka_armonia',
     nombre: 'Megurine Luka · Armonía',
     rareza: 'Épico',
     origen: 'VOCALOID',
-    valorBaguettes: 130
+    valorBaguettes: 130,
+    imagen: 'https://i.pinimg.com/1200x/ac/7d/af/ac7dafa206fcbf26c62f450e23aa7237.jpg'
   },
   {
     id: 'adachi_rei_synth',
     nombre: 'Adachi Rei · Unidad Sintética',
     rareza: 'Épico',
     origen: 'UTAU',
-    valorBaguettes: 140
+    valorBaguettes: 140,
+    imagen: 'https://i.pinimg.com/736x/45/03/2d/45032dc540f58af777748437da90344b.jpg'
   },
 
   // Legendario
@@ -135,21 +151,24 @@ export const GACHA_POOL: readonly GachaItem[] = [
     nombre: 'Baguette Imperial de Trigo Ancestral',
     rareza: 'Legendario',
     origen: 'Panadería',
-    valorBaguettes: 300
+    valorBaguettes: 300,
+    imagen: 'https://i.pinimg.com/736x/a5/0e/a7/a50ea72ef042d9808a443ca957f9191a.jpg'
   },
   {
     id: 'teto_diva_55',
     nombre: 'Kasane Teto · 55 Baguettes Supremas',
     rareza: 'Legendario',
     origen: 'Híbrido',
-    valorBaguettes: 350
+    valorBaguettes: 350,
+    imagen: 'https://i.pinimg.com/736x/d7/cb/d6/d7cbd6e4da6f09f597138baaba27e0ef.jpg'
   },
   {
     id: 'encore_vocal_utau',
     nombre: 'Encore Conjunto · UTAU & VOCALOID',
     rareza: 'Legendario',
     origen: 'Híbrido',
-    valorBaguettes: 380
+    valorBaguettes: 380,
+    imagen: 'https://i.pinimg.com/1200x/3a/cd/3c/3acd3c934e48bd08dfc339b8c4c5b496.jpg'
   }
 ] as const
 
@@ -197,18 +216,56 @@ export function rollGachaItem(origenFilter?: GachaOrigin): GachaItem {
   return pool[Math.floor(Math.random() * pool.length)]!
 }
 
+async function fetchImageBuffer(url?: string): Promise<Buffer | null> {
+  const clean = (url || '').trim()
+  if (!clean) return null
+
+  try {
+    const parsed = new URL(clean)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+
+    const res = await fetch(parsed.toString(), { signal: AbortSignal.timeout(10_000) })
+    if (!res.ok) return null
+
+    const contentType = (res.headers.get('content-type') || '').toLowerCase()
+    if (!contentType.startsWith('image/')) return null
+
+    const buf = Buffer.from(await res.arrayBuffer())
+    return buf.byteLength > 0 ? buf : null
+  } catch {
+    return null
+  }
+}
+
 export async function sendGachaMessage(
   ctx: CommandContext,
   text: string,
-  extraMentions: string[] = []
+  extraMentions: string[] = [],
+  item?: GachaItem
 ): Promise<void> {
   const mentions = Array.from(new Set([ctx.senderId, ...extraMentions].filter(Boolean)))
+  const quoteOpt = ctx.msg ? { quoted: ctx.msg as never } : undefined
+  const imageBuffer = await fetchImageBuffer(item?.imagen)
+
+  if (imageBuffer) {
+    await ctx.sock.sendMessage(
+      ctx.chatId,
+      {
+        image: imageBuffer,
+        caption: text,
+        mentions
+      } as never,
+      quoteOpt
+    )
+    return
+  }
+
   await ctx.sock.sendMessage(
     ctx.chatId,
     {
       text,
       mentions
     },
-    ctx.msg ? { quoted: ctx.msg as never } : undefined
+    quoteOpt
   )
 }
