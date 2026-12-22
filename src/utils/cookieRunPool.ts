@@ -1,4 +1,4 @@
-import type { GachaItem } from './tetoGacha.js'
+import type { GachaItem } from './tetoGacha.ts'
 
 export const COOKIE_RUN_POOL: readonly GachaItem[] = [
   // Común
