@@ -1,5 +1,5 @@
-import type { CommandContext } from '../types/teto.js'
-import { COOKIE_RUN_POOL } from './cookieRunPool.js'
+import type { CommandContext } from '../types/teto.ts'
+import { COOKIE_RUN_POOL } from './cookieRunPool.ts'
 
 export type GachaRarity = 'Común' | 'Raro' | 'Épico' | 'Legendario'
 export type GachaOrigin = 'Panadería' | 'UTAU' | 'VOCALOID' | 'Híbrido' | 'Cookie Run'
