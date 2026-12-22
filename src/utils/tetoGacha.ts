@@ -1,7 +1,8 @@
 import type { CommandContext } from '../types/teto.js'
+import { COOKIE_RUN_POOL } from './cookieRunPool.js'
 
 export type GachaRarity = 'Común' | 'Raro' | 'Épico' | 'Legendario'
-export type GachaOrigin = 'Panadería' | 'UTAU' | 'VOCALOID' | 'Híbrido'
+export type GachaOrigin = 'Panadería' | 'UTAU' | 'VOCALOID' | 'Híbrido' | 'Cookie Run'
 
 export interface GachaItem {
   id: string
@@ -18,7 +19,7 @@ export interface UserGachaData {
   ultimaTiradaAt?: string
 }
 
-export const GACHA_POOL: readonly GachaItem[] = [
+const BASE_GACHA_POOL: readonly GachaItem[] = [
   // Común
   {
     id: 'barra_cookie',
@@ -35,14 +36,6 @@ export const GACHA_POOL: readonly GachaItem[] = [
     origen: 'Panadería',
     valorBaguettes: 18,
     imagen: 'https://i.pinimg.com/736x/11/50/0e/11500e5e9a1b23e08835bac8e31fd8a3.jpg'
-  },
-  {
-    id: 'galleta_pure_vainilly',
-    nombre: 'Pure Vainilla Cookie',
-    rareza: 'Común',
-    origen: 'Panadería',
-    valorBaguettes: 20,
-    imagen: 'hhttps://i.pinimg.com/736x/02/ce/32/02ce322fb4fce77dffcd76c09ab7594c.jpg'
   },
   {
     id: 'rebel_cookie',
@@ -67,8 +60,8 @@ export const GACHA_POOL: readonly GachaItem[] = [
     nombre: 'Croissant de 27 Capas',
     rareza: 'Raro',
     origen: 'Panadería',
-    valorBaguettes: 50,
-    imagen: 'https://co.pinterest.com/pin/920423242680893825/'
+    valorBaguettes: 50
+    // Reemplaza por un link directo i.pinimg.com cuando lo tengas
   },
   {
     id: 'focaccia_romero',
@@ -172,6 +165,11 @@ export const GACHA_POOL: readonly GachaItem[] = [
   }
 ] as const
 
+export const GACHA_POOL: readonly GachaItem[] = [
+  ...BASE_GACHA_POOL,
+  ...COOKIE_RUN_POOL
+] as const
+
 export function getGachaUserTag(senderId?: string): string {
   return (senderId || '').split('@')[0] || 'jugador'
 }
@@ -224,7 +222,13 @@ async function fetchImageBuffer(url?: string): Promise<Buffer | null> {
     const parsed = new URL(clean)
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
 
-    const res = await fetch(parsed.toString(), { signal: AbortSignal.timeout(10_000) })
+    const res = await fetch(parsed.toString(), {
+      headers: {
+        'User-Agent': 'Mozilla/5.0',
+        Referer: 'https://www.pinterest.com/'
+      },
+      signal: AbortSignal.timeout(10_000)
+    })
     if (!res.ok) return null
 
     const contentType = (res.headers.get('content-type') || '').toLowerCase()
